@@ -11,7 +11,7 @@
 <meta name="description" content="Embedded systems, IIoT, and hardware engineering">
 <meta name="author" content="Mikhail">
 <link rel="canonical" href="http://localhost:1313/">
-<link crossorigin="anonymous" href="/assets/css/stylesheet.deecb11b9e45294232c25b1a6a7ed0127117e51977f7ed5998550bd8e264b543.css" integrity="sha256-3uyxG55FKUIywlsaan7QEnEX5Rl39&#43;1ZmFUL2OJktUM=" rel="preload stylesheet" as="style">
+<link crossorigin="anonymous" href="/assets/css/stylesheet.095dd35f1770042662cc12ab83d350b00de0802eee2b1727ca26b5c9c32da842.css" integrity="sha256-CV3TXxdwBCZizBKrg9NQsA3ggC7uKxcnyia1ycMtqEI=" rel="preload stylesheet" as="style">
 <link rel="icon" href="http://localhost:1313/favicon.ico">
 <link rel="icon" type="image/png" sizes="16x16" href="http://localhost:1313/favicon-16x16.png">
 <link rel="icon" type="image/png" sizes="32x32" href="http://localhost:1313/favicon-32x32.png">
@@ -118,6 +118,11 @@
                     <span>Dashboard</span>
                 </a>
             </li>
+            <li>
+                <a href="http://localhost:1313/db-reference/" title="DB Reference">
+                    <span>DB Reference</span>
+                </a>
+            </li>
         </ul>
     </nav>
 </header>
@@ -143,6 +148,20 @@
 </div>
 
     </footer>
+</article>
+
+<article class="post-entry"> 
+  <header class="entry-header">
+    <h2 class="entry-hint-parent">Thread Border Router on Raspberry Pi Zero 2W with XIAO nRF52840
+    </h2>
+  </header>
+  <div class="entry-content">
+    <p>XIAO nRF52840 (RCP firmware) ↕ UART @ 1Mbaud (4 wires) Raspberry Pi Zero 2W (otbr-agent) ↕ WiFi Your application / MQTT broker Target use case: Indoor sensor mesh where Thread nodes push data to the Pi over IPv6 UDP. No LAN bridging required.
+Hardware Raspberry Pi Zero 2W (Debian Trixie / 64-bit) Seeed XIAO nRF52840 4x dupont jumper wires (female) USB-C cable (to power XIAO and provide UART path during development) Part 1 — Build RCP Firmware for XIAO Prerequisites (Windows, nRF Connect SDK v3.2.1&#43;) VS Code with nRF Connect for VS Code extension nRF Connect SDK v3.2.1 installed Project Setup Create a new application based on the coprocessor sample:
+...</p>
+  </div>
+  <footer class="entry-footer"><span title='2026-06-01 00:00:00 +0000 UTC'>June 1, 2026</span>&nbsp;·&nbsp;<span>8 min</span>&nbsp;·&nbsp;<span>Mikhail</span></footer>
+  <a class="entry-link" aria-label="post link to Thread Border Router on Raspberry Pi Zero 2W with XIAO nRF52840" href="http://localhost:1313/posts/thread_rcp_pi_guide/"></a>
 </article>
 
 <article class="post-entry"> 
@@ -188,6 +207,20 @@ Every tutorial I found assumed Raspbian and wpa_supplicant. My image is Ubuntu c
   </div>
   <footer class="entry-footer"><span title='2026-03-27 00:00:00 +0000 UTC'>March 27, 2026</span>&nbsp;·&nbsp;<span>13 min</span>&nbsp;·&nbsp;<span>Mikhail</span></footer>
   <a class="entry-link" aria-label="post link to WiFi Provisioning on Raspberry Pi Zero 2W with Ubuntu — The NetworkManager Way" href="http://localhost:1313/posts/wifi-provisioning-post/"></a>
+</article>
+
+<article class="post-entry"> 
+  <header class="entry-header">
+    <h2 class="entry-hint-parent">
+    </h2>
+  </header>
+  <div class="entry-content">
+    <p>OTBR Coprocessor Build Guide — Mac Air (Linux) vs Pi Overview This document covers building the nRF52840 XIAO Sense RCP (Radio Co-Processor) firmware for use with OpenThread Border Router (OTBR) on a Mac Air running Linux Mint, and the differences compared to the Pi Zero 2W setup.
+Pi Zero 2W vs Mac Air — Core Difference Aspect Pi Zero 2W Mac Air (Linux Mint) RCP connection UART GPIO pins USB CDC ACM Transport Hardware serial Virtual serial (USB) Overlay zephyr,ot-uart = &amp;uart0 zephyr,ot-uart = &amp;board_cdc_acm_uart USB stack needed No Yes usb_enable() in main.c No Yes OTBR launch Native install Docker container Firmware — Pi Build (Reference, Working) boards/xiao_ble.overlay / { chosen { zephyr,ot-uart = &amp;uart0; }; }; &amp;uart0 { status = &#34;okay&#34;; current-speed = &lt;1000000&gt;; }; prj.conf (Pi) CONFIG_OPENTHREAD=y CONFIG_OPENTHREAD_COPROCESSOR=y CONFIG_OPENTHREAD_COPROCESSOR_RCP=y CONFIG_OPENTHREAD_NORDIC_LIBRARY_RCP=y CONFIG_GPIO=y CONFIG_PM_PARTITION_SIZE_SETTINGS_STORAGE=0x8000 CONFIG_USE_SEGGER_RTT=n No USB stack needed — spinel goes directly over UART pins to Pi GPIO.
+...</p>
+  </div>
+  <footer class="entry-footer"><span>5 min</span>&nbsp;·&nbsp;<span>Mikhail</span></footer>
+  <a class="entry-link" aria-label="post link to " href="http://localhost:1313/posts/coprocessor-mac-build-guide/"></a>
 </article>
     </main>
     

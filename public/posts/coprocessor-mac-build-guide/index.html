@@ -1,0 +1,621 @@
+<!DOCTYPE html>
+<html lang="en" dir="auto" data-theme="auto">
+
+<head><script src="/livereload.js?mindelay=10&amp;v=2&amp;port=1313&amp;path=livereload" data-no-instant defer></script><meta charset="utf-8">
+<meta http-equiv="X-UA-Compatible" content="IE=edge">
+<meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no">
+<meta name="robots" content="noindex, nofollow">
+<title>HVAC-Vibe</title>
+<meta name="keywords" content="">
+<meta name="description" content="OTBR Coprocessor Build Guide — Mac Air (Linux) vs Pi
+Overview
+This document covers building the nRF52840 XIAO Sense RCP (Radio Co-Processor) firmware for use with OpenThread Border Router (OTBR) on a Mac Air running Linux Mint, and the differences compared to the Pi Zero 2W setup.
+
+Pi Zero 2W vs Mac Air — Core Difference
+
+  
+      
+          Aspect
+          Pi Zero 2W
+          Mac Air (Linux Mint)
+      
+  
+  
+      
+          RCP connection
+          UART GPIO pins
+          USB CDC ACM
+      
+      
+          Transport
+          Hardware serial
+          Virtual serial (USB)
+      
+      
+          Overlay
+          zephyr,ot-uart = &amp;uart0
+          zephyr,ot-uart = &amp;board_cdc_acm_uart
+      
+      
+          USB stack needed
+          No
+          Yes
+      
+      
+          usb_enable() in main.c
+          No
+          Yes
+      
+      
+          OTBR launch
+          Native install
+          Docker container
+      
+  
+
+
+Firmware — Pi Build (Reference, Working)
+boards/xiao_ble.overlay
+/ {
+    chosen {
+        zephyr,ot-uart = &amp;uart0;
+    };
+};
+&amp;uart0 {
+    status = &#34;okay&#34;;
+    current-speed = &lt;1000000&gt;;
+};
+prj.conf (Pi)
+CONFIG_OPENTHREAD=y
+CONFIG_OPENTHREAD_COPROCESSOR=y
+CONFIG_OPENTHREAD_COPROCESSOR_RCP=y
+CONFIG_OPENTHREAD_NORDIC_LIBRARY_RCP=y
+CONFIG_GPIO=y
+CONFIG_PM_PARTITION_SIZE_SETTINGS_STORAGE=0x8000
+CONFIG_USE_SEGGER_RTT=n
+No USB stack needed — spinel goes directly over UART pins to Pi GPIO.">
+<meta name="author" content="Mikhail">
+<link rel="canonical" href="http://localhost:1313/posts/coprocessor-mac-build-guide/">
+<link crossorigin="anonymous" href="/assets/css/stylesheet.095dd35f1770042662cc12ab83d350b00de0802eee2b1727ca26b5c9c32da842.css" integrity="sha256-CV3TXxdwBCZizBKrg9NQsA3ggC7uKxcnyia1ycMtqEI=" rel="preload stylesheet" as="style">
+<link rel="icon" href="http://localhost:1313/favicon.ico">
+<link rel="icon" type="image/png" sizes="16x16" href="http://localhost:1313/favicon-16x16.png">
+<link rel="icon" type="image/png" sizes="32x32" href="http://localhost:1313/favicon-32x32.png">
+<link rel="apple-touch-icon" href="http://localhost:1313/apple-touch-icon.png">
+<link rel="mask-icon" href="http://localhost:1313/safari-pinned-tab.svg">
+<meta name="theme-color" content="#2e2e33">
+<meta name="msapplication-TileColor" content="#2e2e33">
+<link rel="alternate" hreflang="en" href="http://localhost:1313/posts/coprocessor-mac-build-guide/">
+<noscript>
+    <style>
+        #theme-toggle,
+        .top-link {
+            display: none;
+        }
+
+    </style>
+    <style>
+        @media (prefers-color-scheme: dark) {
+            :root {
+                --theme: rgb(29, 30, 32);
+                --entry: rgb(46, 46, 51);
+                --primary: rgb(218, 218, 219);
+                --secondary: rgb(155, 156, 157);
+                --tertiary: rgb(65, 66, 68);
+                --content: rgb(196, 196, 197);
+                --code-block-bg: rgb(46, 46, 51);
+                --code-bg: rgb(55, 56, 62);
+                --border: rgb(51, 51, 51);
+                color-scheme: dark;
+            }
+
+            .list {
+                background: var(--theme);
+            }
+
+            .toc {
+                background: var(--entry);
+            }
+        }
+
+        @media (prefers-color-scheme: light) {
+            .list::-webkit-scrollbar-thumb {
+                border-color: var(--code-bg);
+            }
+        }
+
+    </style>
+</noscript>
+<script>
+    if (localStorage.getItem("pref-theme") === "dark") {
+        document.querySelector("html").dataset.theme = 'dark';
+    } else if (localStorage.getItem("pref-theme") === "light") {
+       document.querySelector("html").dataset.theme = 'light';
+    } else if (window.matchMedia('(prefers-color-scheme: dark)').matches) {
+        document.querySelector("html").dataset.theme = 'dark';
+    } else {
+        document.querySelector("html").dataset.theme = 'light';
+    }
+
+</script>
+</head>
+<body id="top">
+    <header class="header">
+    <nav class="nav">
+        <div class="logo">
+            <a href="http://localhost:1313/" accesskey="h" title="HVAC-Vibe (Alt + H)">HVAC-Vibe</a>
+            <div class="logo-switches">
+                <button id="theme-toggle" accesskey="t" title="(Alt + T)" aria-label="Toggle theme">
+                    <svg id="moon" xmlns="http://www.w3.org/2000/svg" width="24" height="18" viewBox="0 0 24 24"
+                        fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"
+                        stroke-linejoin="round">
+                        <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path>
+                    </svg>
+                    <svg id="sun" xmlns="http://www.w3.org/2000/svg" width="24" height="18" viewBox="0 0 24 24"
+                        fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"
+                        stroke-linejoin="round">
+                        <circle cx="12" cy="12" r="5"></circle>
+                        <line x1="12" y1="1" x2="12" y2="3"></line>
+                        <line x1="12" y1="21" x2="12" y2="23"></line>
+                        <line x1="4.22" y1="4.22" x2="5.64" y2="5.64"></line>
+                        <line x1="18.36" y1="18.36" x2="19.78" y2="19.78"></line>
+                        <line x1="1" y1="12" x2="3" y2="12"></line>
+                        <line x1="21" y1="12" x2="23" y2="12"></line>
+                        <line x1="4.22" y1="19.78" x2="5.64" y2="18.36"></line>
+                        <line x1="18.36" y1="5.64" x2="19.78" y2="4.22"></line>
+                    </svg>
+                </button>
+            </div>
+        </div>
+        <ul id="menu">
+            <li>
+                <a href="http://localhost:1313/architecture/" title="Architecture">
+                    <span>Architecture</span>
+                </a>
+            </li>
+            <li>
+                <a href="http://localhost:1313/posts/" title="Posts">
+                    <span>Posts</span>
+                </a>
+            </li>
+            <li>
+                <a href="http://localhost:1313/dashboard/" title="Dashboard">
+                    <span>Dashboard</span>
+                </a>
+            </li>
+            <li>
+                <a href="http://localhost:1313/db-reference/" title="DB Reference">
+                    <span>DB Reference</span>
+                </a>
+            </li>
+        </ul>
+    </nav>
+</header>
+<main class="main">
+
+<article class="post-single">
+  <header class="post-header">
+    <div class="breadcrumbs"><a href="http://localhost:1313/">Home</a>&nbsp;»&nbsp;<a href="http://localhost:1313/posts/">Posts</a></div>
+    <h1 class="post-title entry-hint-parent">
+      
+    </h1>
+    <div class="post-meta"><span>5 min</span>&nbsp;·&nbsp;<span>Mikhail</span>
+
+</div>
+  </header> 
+  <div class="post-content"><h1 id="otbr-coprocessor-build-guide--mac-air-linux-vs-pi">OTBR Coprocessor Build Guide — Mac Air (Linux) vs Pi<a hidden class="anchor" aria-hidden="true" href="#otbr-coprocessor-build-guide--mac-air-linux-vs-pi">#</a></h1>
+<h2 id="overview">Overview<a hidden class="anchor" aria-hidden="true" href="#overview">#</a></h2>
+<p>This document covers building the nRF52840 XIAO Sense RCP (Radio Co-Processor) firmware for use with OpenThread Border Router (OTBR) on a Mac Air running Linux Mint, and the differences compared to the Pi Zero 2W setup.</p>
+<hr>
+<h2 id="pi-zero-2w-vs-mac-air--core-difference">Pi Zero 2W vs Mac Air — Core Difference<a hidden class="anchor" aria-hidden="true" href="#pi-zero-2w-vs-mac-air--core-difference">#</a></h2>
+<table>
+  <thead>
+      <tr>
+          <th>Aspect</th>
+          <th>Pi Zero 2W</th>
+          <th>Mac Air (Linux Mint)</th>
+      </tr>
+  </thead>
+  <tbody>
+      <tr>
+          <td>RCP connection</td>
+          <td>UART GPIO pins</td>
+          <td>USB CDC ACM</td>
+      </tr>
+      <tr>
+          <td>Transport</td>
+          <td>Hardware serial</td>
+          <td>Virtual serial (USB)</td>
+      </tr>
+      <tr>
+          <td>Overlay</td>
+          <td><code>zephyr,ot-uart = &amp;uart0</code></td>
+          <td><code>zephyr,ot-uart = &amp;board_cdc_acm_uart</code></td>
+      </tr>
+      <tr>
+          <td>USB stack needed</td>
+          <td>No</td>
+          <td>Yes</td>
+      </tr>
+      <tr>
+          <td><code>usb_enable()</code> in main.c</td>
+          <td>No</td>
+          <td>Yes</td>
+      </tr>
+      <tr>
+          <td>OTBR launch</td>
+          <td>Native install</td>
+          <td>Docker container</td>
+      </tr>
+  </tbody>
+</table>
+<hr>
+<h2 id="firmware--pi-build-reference-working">Firmware — Pi Build (Reference, Working)<a hidden class="anchor" aria-hidden="true" href="#firmware--pi-build-reference-working">#</a></h2>
+<h3 id="boardsxiao_bleoverlay"><code>boards/xiao_ble.overlay</code><a hidden class="anchor" aria-hidden="true" href="#boardsxiao_bleoverlay">#</a></h3>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-devicetree" data-lang="devicetree"><span style="display:flex;"><span><span style="color:#a6e22e">/</span><span style="color:#75715e"> </span>{
+</span></span><span style="display:flex;"><span>    <span style="color:#a6e22e">chosen</span><span style="color:#75715e"> </span>{
+</span></span><span style="display:flex;"><span>        <span style="color:#a6e22e">zephyr</span>,<span style="color:#a6e22e">ot-uart</span> <span style="color:#f92672">=</span> &amp;uart0;
+</span></span><span style="display:flex;"><span>    };
+</span></span><span style="display:flex;"><span>};
+</span></span><span style="display:flex;"><span>&amp;uart0 {
+</span></span><span style="display:flex;"><span>    <span style="color:#66d9ef">status</span> <span style="color:#f92672">=</span> <span style="color:#e6db74">&#34;okay&#34;</span>;
+</span></span><span style="display:flex;"><span>    <span style="color:#a6e22e">current-speed</span> <span style="color:#f92672">=</span> <span style="color:#f92672">&lt;</span><span style="color:#ae81ff">1000000</span><span style="color:#f92672">&gt;</span>;
+</span></span><span style="display:flex;"><span>};
+</span></span></code></pre></div><h3 id="prjconf-pi"><code>prj.conf</code> (Pi)<a hidden class="anchor" aria-hidden="true" href="#prjconf-pi">#</a></h3>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-fallback" data-lang="fallback"><span style="display:flex;"><span>CONFIG_OPENTHREAD=y
+</span></span><span style="display:flex;"><span>CONFIG_OPENTHREAD_COPROCESSOR=y
+</span></span><span style="display:flex;"><span>CONFIG_OPENTHREAD_COPROCESSOR_RCP=y
+</span></span><span style="display:flex;"><span>CONFIG_OPENTHREAD_NORDIC_LIBRARY_RCP=y
+</span></span><span style="display:flex;"><span>CONFIG_GPIO=y
+</span></span><span style="display:flex;"><span>CONFIG_PM_PARTITION_SIZE_SETTINGS_STORAGE=0x8000
+</span></span><span style="display:flex;"><span>CONFIG_USE_SEGGER_RTT=n
+</span></span></code></pre></div><p>No USB stack needed — spinel goes directly over UART pins to Pi GPIO.</p>
+<hr>
+<h2 id="firmware--mac-air-build">Firmware — Mac Air Build<a hidden class="anchor" aria-hidden="true" href="#firmware--mac-air-build">#</a></h2>
+<h3 id="board-target">Board Target<a hidden class="anchor" aria-hidden="true" href="#board-target">#</a></h3>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-fallback" data-lang="fallback"><span style="display:flex;"><span>xiao_ble/nrf52840/sense
+</span></span></code></pre></div><h3 id="boardsxiao_ble_nrf52840_senseoverlay"><code>boards/xiao_ble_nrf52840_sense.overlay</code><a hidden class="anchor" aria-hidden="true" href="#boardsxiao_ble_nrf52840_senseoverlay">#</a></h3>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-devicetree" data-lang="devicetree"><span style="display:flex;"><span><span style="color:#a6e22e">/</span><span style="color:#75715e"> </span>{
+</span></span><span style="display:flex;"><span>    <span style="color:#a6e22e">chosen</span><span style="color:#75715e"> </span>{
+</span></span><span style="display:flex;"><span>        <span style="color:#a6e22e">zephyr</span>,<span style="color:#a6e22e">ot-uart</span> <span style="color:#f92672">=</span> &amp;board_cdc_acm_uart;
+</span></span><span style="display:flex;"><span>    };
+</span></span><span style="display:flex;"><span>};
+</span></span><span style="display:flex;"><span>
+</span></span><span style="display:flex;"><span>&amp;uart0 {
+</span></span><span style="display:flex;"><span>    <span style="color:#66d9ef">status</span> <span style="color:#f92672">=</span> <span style="color:#66d9ef">&#34;disabled&#34;</span>;
+</span></span><span style="display:flex;"><span>};
+</span></span></code></pre></div><p><code>board_cdc_acm_uart</code> is pre-defined in <code>xiao_ble_common.dtsi</code> via <code>cdc_acm_serial.dtsi</code> — no need to create the node manually.</p>
+<h3 id="boardsxiao_ble_nrf52840_senseconf"><code>boards/xiao_ble_nrf52840_sense.conf</code><a hidden class="anchor" aria-hidden="true" href="#boardsxiao_ble_nrf52840_senseconf">#</a></h3>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-fallback" data-lang="fallback"><span style="display:flex;"><span>CONFIG_USB_DEVICE_STACK=y
+</span></span><span style="display:flex;"><span>CONFIG_USB_CDC_ACM=y
+</span></span><span style="display:flex;"><span>CONFIG_USB_DEVICE_STACK_NEXT=n
+</span></span><span style="display:flex;"><span>CONFIG_USBD_CDC_ACM_CLASS=n
+</span></span><span style="display:flex;"><span>CONFIG_UART_CONSOLE=n
+</span></span><span style="display:flex;"><span>CONFIG_UART_LINE_CTRL=y
+</span></span></code></pre></div><h3 id="prjconf-mac"><code>prj.conf</code> (Mac)<a hidden class="anchor" aria-hidden="true" href="#prjconf-mac">#</a></h3>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-fallback" data-lang="fallback"><span style="display:flex;"><span>CONFIG_OPENTHREAD=y
+</span></span><span style="display:flex;"><span>CONFIG_OPENTHREAD_COPROCESSOR=y
+</span></span><span style="display:flex;"><span>CONFIG_OPENTHREAD_COPROCESSOR_RCP=y
+</span></span><span style="display:flex;"><span>CONFIG_OPENTHREAD_NORDIC_LIBRARY_RCP=y
+</span></span><span style="display:flex;"><span>CONFIG_USB_DEVICE_STACK=y
+</span></span><span style="display:flex;"><span>CONFIG_USB_CDC_ACM=y
+</span></span><span style="display:flex;"><span>CONFIG_USB_DEVICE_STACK_NEXT=n
+</span></span><span style="display:flex;"><span>CONFIG_USBD_CDC_ACM_CLASS=n
+</span></span><span style="display:flex;"><span>CONFIG_UART_CONSOLE=n
+</span></span><span style="display:flex;"><span>CONFIG_GPIO=y
+</span></span><span style="display:flex;"><span>CONFIG_PM_PARTITION_SIZE_SETTINGS_STORAGE=0x8000
+</span></span><span style="display:flex;"><span>CONFIG_USE_SEGGER_RTT=n
+</span></span></code></pre></div><h3 id="srcmainc--critical-addition"><code>src/main.c</code> — Critical Addition<a hidden class="anchor" aria-hidden="true" href="#srcmainc--critical-addition">#</a></h3>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-c" data-lang="c"><span style="display:flex;"><span><span style="color:#75715e">#include</span> <span style="color:#75715e">&lt;zephyr/kernel.h&gt;</span><span style="color:#75715e">
+</span></span></span><span style="display:flex;"><span><span style="color:#75715e">#include</span> <span style="color:#75715e">&lt;zephyr/logging/log.h&gt;</span><span style="color:#75715e">
+</span></span></span><span style="display:flex;"><span><span style="color:#75715e">#include</span> <span style="color:#75715e">&lt;zephyr/usb/usb_device.h&gt;</span><span style="color:#75715e">
+</span></span></span><span style="display:flex;"><span>
+</span></span><span style="display:flex;"><span><span style="color:#a6e22e">LOG_MODULE_REGISTER</span>(coprocessor_sample, CONFIG_OT_COPROCESSOR_LOG_LEVEL);
+</span></span><span style="display:flex;"><span>
+</span></span><span style="display:flex;"><span><span style="color:#75715e">#define WELCOME_TEXT \
+</span></span></span><span style="display:flex;"><span><span style="color:#75715e">    &#34;\n\r=========================================================\n\r&#34; \
+</span></span></span><span style="display:flex;"><span><span style="color:#75715e">    &#34;OpenThread Coprocessor application is now running on NCS.\n\r&#34; \
+</span></span></span><span style="display:flex;"><span><span style="color:#75715e">    &#34;=========================================================\n\r&#34;
+</span></span></span><span style="display:flex;"><span>
+</span></span><span style="display:flex;"><span><span style="color:#66d9ef">int</span> <span style="color:#a6e22e">main</span>(<span style="color:#66d9ef">void</span>)
+</span></span><span style="display:flex;"><span>{
+</span></span><span style="display:flex;"><span><span style="color:#75715e">#if defined(CONFIG_USB_DEVICE_STACK)
+</span></span></span><span style="display:flex;"><span>    <span style="color:#a6e22e">usb_enable</span>(NULL);   <span style="color:#75715e">/* Required for old USB stack — must be called explicitly */</span>
+</span></span><span style="display:flex;"><span><span style="color:#75715e">#endif
+</span></span></span><span style="display:flex;"><span>    <span style="color:#a6e22e">LOG_INF</span>(WELCOME_TEXT);
+</span></span><span style="display:flex;"><span>    <span style="color:#66d9ef">return</span> <span style="color:#ae81ff">0</span>;
+</span></span><span style="display:flex;"><span>}
+</span></span></code></pre></div><p>Without <code>usb_enable(NULL)</code>, the XIAO enumerates on USB but never transmits data — spinel is silent and OTBR fails with <code>Init() at spinel_driver.cpp:87: Failure</code>.</p>
+<hr>
+<h2 id="usb-stack--old-vs-new">USB Stack — Old vs New<a hidden class="anchor" aria-hidden="true" href="#usb-stack--old-vs-new">#</a></h2>
+<p>Zephyr has two USB device stacks. The nRF52840 board auto-enables the new stack (<code>USB_DEVICE_STACK_NEXT</code>) via its board defconfig. Both stacks define the same CDC ACM device symbol causing a <strong>multiple definition linker error</strong> if both are active simultaneously.</p>
+<table>
+  <thead>
+      <tr>
+          <th>Property</th>
+          <th>Old Stack</th>
+          <th>New Stack</th>
+      </tr>
+  </thead>
+  <tbody>
+      <tr>
+          <td>Kconfig</td>
+          <td><code>USB_DEVICE_STACK</code> + <code>USB_CDC_ACM</code></td>
+          <td><code>USB_DEVICE_STACK_NEXT</code> + <code>USBD_CDC_ACM_CLASS</code></td>
+      </tr>
+      <tr>
+          <td>Init</td>
+          <td>Manual <code>usb_enable(NULL)</code> in main</td>
+          <td>Automatic via Zephyr init system</td>
+      </tr>
+      <tr>
+          <td>Status</td>
+          <td>Deprecated but functional</td>
+          <td>Replacement, not yet stable for all use cases</td>
+      </tr>
+      <tr>
+          <td>Conflict</td>
+          <td>Linker error if both active</td>
+          <td>Same</td>
+      </tr>
+  </tbody>
+</table>
+<p><strong>Fix:</strong> Explicitly set <code>USB_DEVICE_STACK_NEXT=n</code> and <code>USBD_CDC_ACM_CLASS=n</code> to force only the old stack. Do this in both <code>prj.conf</code> AND the board conf file — the board conf file overrides <code>prj.conf</code> if it has conflicting settings.</p>
+<hr>
+<h2 id="verify-rcp-is-working">Verify RCP is Working<a hidden class="anchor" aria-hidden="true" href="#verify-rcp-is-working">#</a></h2>
+<p>After flashing, on the Mac:</p>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-bash" data-lang="bash"><span style="display:flex;"><span><span style="color:#75715e"># Should block (not return EOF) and show hex bytes on XIAO reset</span>
+</span></span><span style="display:flex;"><span>sudo cat /dev/ttyACM0 | xxd
+</span></span></code></pre></div><p>Expected output on reset:</p>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-fallback" data-lang="fallback"><span style="display:flex;"><span>00000000: 7e80 0600 70ee 747e ...   ~...p.t~
+</span></span></code></pre></div><p>If <code>cat</code> exits immediately (EOF) — USB CDC ACM transmit path is broken, check <code>usb_enable()</code> and stack config.</p>
+<hr>
+<h2 id="docker-otbr-setup">Docker OTBR Setup<a hidden class="anchor" aria-hidden="true" href="#docker-otbr-setup">#</a></h2>
+<h3 id="prerequisites">Prerequisites<a hidden class="anchor" aria-hidden="true" href="#prerequisites">#</a></h3>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-bash" data-lang="bash"><span style="display:flex;"><span><span style="color:#75715e"># Install Docker</span>
+</span></span><span style="display:flex;"><span>curl -fsSL https://get.docker.com | sudo sh
+</span></span><span style="display:flex;"><span>sudo usermod -aG docker mitkatch
+</span></span><span style="display:flex;"><span>
+</span></span><span style="display:flex;"><span><span style="color:#75715e"># Load required kernel modules</span>
+</span></span><span style="display:flex;"><span>sudo modprobe ip6table_filter
+</span></span><span style="display:flex;"><span>sudo modprobe ip6_tables
+</span></span><span style="display:flex;"><span>
+</span></span><span style="display:flex;"><span><span style="color:#75715e"># Persist modules across reboots</span>
+</span></span><span style="display:flex;"><span>echo <span style="color:#e6db74">&#34;ip6table_filter&#34;</span> | sudo tee -a /etc/modules
+</span></span><span style="display:flex;"><span>echo <span style="color:#e6db74">&#34;ip6_tables&#34;</span> | sudo tee -a /etc/modules
+</span></span></code></pre></div><h3 id="pull-otbr-image">Pull OTBR Image<a hidden class="anchor" aria-hidden="true" href="#pull-otbr-image">#</a></h3>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-bash" data-lang="bash"><span style="display:flex;"><span>docker pull openthread/otbr:latest
+</span></span></code></pre></div><h3 id="launch-otbr-container">Launch OTBR Container<a hidden class="anchor" aria-hidden="true" href="#launch-otbr-container">#</a></h3>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-bash" data-lang="bash"><span style="display:flex;"><span>docker run -it --rm --privileged --name otbr <span style="color:#ae81ff">\
+</span></span></span><span style="display:flex;"><span>  -p 8080:80 <span style="color:#ae81ff">\
+</span></span></span><span style="display:flex;"><span>  --sysctl <span style="color:#e6db74">&#34;net.ipv6.conf.all.disable_ipv6=0&#34;</span> <span style="color:#ae81ff">\
+</span></span></span><span style="display:flex;"><span>  --sysctl <span style="color:#e6db74">&#34;net.ipv4.conf.all.forwarding=1&#34;</span> <span style="color:#ae81ff">\
+</span></span></span><span style="display:flex;"><span>  --sysctl <span style="color:#e6db74">&#34;net.ipv6.conf.all.forwarding=1&#34;</span> <span style="color:#ae81ff">\
+</span></span></span><span style="display:flex;"><span>  --device /dev/ttyACM0:/dev/ttyACM0 <span style="color:#ae81ff">\
+</span></span></span><span style="display:flex;"><span>  --security-opt apparmor<span style="color:#f92672">=</span>unconfined <span style="color:#ae81ff">\
+</span></span></span><span style="display:flex;"><span>  openthread/otbr:latest <span style="color:#ae81ff">\
+</span></span></span><span style="display:flex;"><span>  --radio-url spinel+hdlc+uart:///dev/ttyACM0?uart-baudrate<span style="color:#f92672">=</span><span style="color:#ae81ff">1000000</span> <span style="color:#ae81ff">\
+</span></span></span><span style="display:flex;"><span>  -B eth0
+</span></span></code></pre></div><p><strong>Important:</strong> Use <code>--device</code> not <code>--volume</code> for the serial device. <code>--volume</code> creates a directory instead of passing the character device.</p>
+<h3 id="form-thread-network">Form Thread Network<a hidden class="anchor" aria-hidden="true" href="#form-thread-network">#</a></h3>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-bash" data-lang="bash"><span style="display:flex;"><span>docker exec otbr ot-ctl dataset init new
+</span></span><span style="display:flex;"><span>docker exec otbr ot-ctl dataset channel <span style="color:#ae81ff">23</span>
+</span></span><span style="display:flex;"><span>docker exec otbr ot-ctl dataset panid 0xC442
+</span></span><span style="display:flex;"><span>docker exec otbr ot-ctl dataset networkname OpenThread-c442
+</span></span><span style="display:flex;"><span>docker exec otbr ot-ctl dataset networkkey 24e1e449d9baa91d981a292c158c8fbd
+</span></span><span style="display:flex;"><span>docker exec otbr ot-ctl dataset extpanid e3d0d38fad236397
+</span></span><span style="display:flex;"><span>docker exec otbr ot-ctl dataset commit active
+</span></span><span style="display:flex;"><span>docker exec otbr ot-ctl ifconfig up
+</span></span><span style="display:flex;"><span>docker exec otbr ot-ctl thread start
+</span></span></code></pre></div><h3 id="confirm-network-is-up">Confirm Network is Up<a hidden class="anchor" aria-hidden="true" href="#confirm-network-is-up">#</a></h3>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-bash" data-lang="bash"><span style="display:flex;"><span><span style="color:#75715e"># Should show &#34;leader&#34;</span>
+</span></span><span style="display:flex;"><span>docker exec otbr ot-ctl state
+</span></span><span style="display:flex;"><span>
+</span></span><span style="display:flex;"><span><span style="color:#75715e"># Show assigned IPv6 addresses</span>
+</span></span><span style="display:flex;"><span>docker exec otbr ot-ctl ipaddr
+</span></span><span style="display:flex;"><span>
+</span></span><span style="display:flex;"><span><span style="color:#75715e"># Show joined devices</span>
+</span></span><span style="display:flex;"><span>docker exec otbr ot-ctl child table
+</span></span><span style="display:flex;"><span>docker exec otbr ot-ctl router table
+</span></span><span style="display:flex;"><span>
+</span></span><span style="display:flex;"><span><span style="color:#75715e"># Tune router promotion (run after network forms)</span>
+</span></span><span style="display:flex;"><span>docker exec otbr ot-ctl routerupgradethreshold <span style="color:#ae81ff">0</span>
+</span></span><span style="display:flex;"><span>docker exec otbr ot-ctl routerselectionjitter <span style="color:#ae81ff">1</span>
+</span></span></code></pre></div><h3 id="web-ui">Web UI<a hidden class="anchor" aria-hidden="true" href="#web-ui">#</a></h3>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-fallback" data-lang="fallback"><span style="display:flex;"><span>http://localhost:8080
+</span></span></code></pre></div><p>Requires <code>ot-daemon</code> to be running (depends on successful spinel init).</p>
+<hr>
+<h2 id="common-errors-and-fixes">Common Errors and Fixes<a hidden class="anchor" aria-hidden="true" href="#common-errors-and-fixes">#</a></h2>
+<table>
+  <thead>
+      <tr>
+          <th>Error</th>
+          <th>Cause</th>
+          <th>Fix</th>
+      </tr>
+  </thead>
+  <tbody>
+      <tr>
+          <td><code>Init() at spinel_driver.cpp:87: Failure</code></td>
+          <td>Spinel handshake timeout</td>
+          <td>RCP not transmitting — check <code>usb_enable()</code></td>
+      </tr>
+      <tr>
+          <td><code>Radio file '/dev/radio' not supported</code></td>
+          <td><code>--volume</code> used instead of <code>--device</code></td>
+          <td>Use <code>--device /dev/ttyACM0:/dev/ttyACM0</code></td>
+      </tr>
+      <tr>
+          <td><code>No such file or directory</code> at hdlc_interface</td>
+          <td><code>/dev/ttyACM0</code> doesn&rsquo;t exist in container</td>
+          <td>Plug in XIAO before starting container</td>
+      </tr>
+      <tr>
+          <td><code>multiple definition of __device_dts_ord</code></td>
+          <td>Both USB stacks active</td>
+          <td>Set <code>USB_DEVICE_STACK_NEXT=n</code> in board conf</td>
+      </tr>
+      <tr>
+          <td><code>cat /dev/ttyACM0</code> returns EOF immediately</td>
+          <td><code>usb_enable()</code> missing in main.c</td>
+          <td>Add <code>usb_enable(NULL)</code> before returning from main</td>
+      </tr>
+      <tr>
+          <td><code>modprobe: command not found</code> (in container)</td>
+          <td>Kernel modules must be loaded on host</td>
+          <td>Run <code>sudo modprobe ip6table_filter</code> on host before container</td>
+      </tr>
+  </tbody>
+</table>
+<hr>
+<h2 id="key-lessons-learned">Key Lessons Learned<a hidden class="anchor" aria-hidden="true" href="#key-lessons-learned">#</a></h2>
+<ul>
+<li>The overlay filename <strong>must match the board target exactly</strong>: <code>xiao_ble_nrf52840_sense.overlay</code> not <code>xiao_ble.overlay</code></li>
+<li>The board conf file is merged <strong>after</strong> <code>prj.conf</code> and overrides it — duplicate symbols in both files cause unpredictable behavior</li>
+<li><code>USB_DEVICE_STACK_NEXT</code> is auto-enabled by the XIAO board defconfig — must be explicitly disabled with <code>=n</code></li>
+<li>Podman&rsquo;s <code>--device</code> passthrough behaves differently from Docker&rsquo;s — use real Docker for OTBR</li>
+<li>The <code>/dev/ttyACM0</code> directory artifact left by Podman&rsquo;s <code>--volume</code> mount will prevent Docker from passing the device — delete it with <code>sudo rm -rf /dev/ttyACM0</code> if it&rsquo;s a directory</li>
+</ul>
+
+
+  </div>
+
+  <footer class="post-footer">
+    <ul class="post-tags">
+    </ul>
+<nav class="paginav">
+  <a class="prev" href="http://localhost:1313/posts/wifi-provisioning-post/">
+    <span class="title">« Prev</span>
+    <br>
+    <span>WiFi Provisioning on Raspberry Pi Zero 2W with Ubuntu — The NetworkManager Way</span>
+  </a>
+</nav>
+
+  </footer>
+</article>
+    </main>
+    
+<footer class="footer">
+        <span>&copy; 2026 <a href="http://localhost:1313/">HVAC-Vibe</a></span> · 
+
+    <span>
+        Powered by
+        <a href="https://gohugo.io/" rel="noopener noreferrer" target="_blank">Hugo</a> &
+        <a href="https://github.com/adityatelange/hugo-PaperMod/" rel="noopener" target="_blank">PaperMod</a>
+    </span>
+</footer>
+<a href="#top" aria-label="go to top" title="Go to Top (Alt + G)" class="top-link" id="top-link" accesskey="g">
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 12 6" fill="currentColor">
+        <path d="M12 6H0l6-6z" />
+    </svg>
+</a>
+
+<script>
+    let menu = document.getElementById('menu');
+    if (menu) {
+        
+        const scrollPosition = localStorage.getItem("menu-scroll-position");
+        if (scrollPosition) {
+            menu.scrollLeft = parseInt(scrollPosition, 10);
+        }
+        
+        menu.onscroll = function () {
+            localStorage.setItem("menu-scroll-position", menu.scrollLeft);
+        }
+    }
+
+    document.querySelectorAll('a[href^="#"]').forEach(anchor => {
+        anchor.addEventListener("click", function (e) {
+            e.preventDefault();
+            var id = this.getAttribute("href").substr(1);
+            if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+                document.querySelector(`[id='${decodeURIComponent(id)}']`).scrollIntoView({
+                    behavior: "smooth"
+                });
+            } else {
+                document.querySelector(`[id='${decodeURIComponent(id)}']`).scrollIntoView();
+            }
+            if (id === "top") {
+                history.replaceState(null, null, " ");
+            } else {
+                history.pushState(null, null, `#${id}`);
+            }
+        });
+    });
+
+</script>
+<script>
+    var mybutton = document.getElementById("top-link");
+    window.onscroll = function () {
+        if (document.body.scrollTop > 800 || document.documentElement.scrollTop > 800) {
+            mybutton.style.visibility = "visible";
+            mybutton.style.opacity = "1";
+        } else {
+            mybutton.style.visibility = "hidden";
+            mybutton.style.opacity = "0";
+        }
+    };
+
+</script>
+<script>
+    document.getElementById("theme-toggle").addEventListener("click", () => {
+        const html = document.querySelector("html");
+        if (html.dataset.theme === "dark") {
+            html.dataset.theme = 'light';
+            localStorage.setItem("pref-theme", 'light');
+        } else {
+            html.dataset.theme = 'dark';
+            localStorage.setItem("pref-theme", 'dark');
+        }
+    })
+
+</script>
+<script>
+    document.querySelectorAll('pre > code').forEach((codeblock) => {
+        const container = codeblock.parentNode.parentNode;
+
+        const copybutton = document.createElement('button');
+        copybutton.classList.add('copy-code');
+        copybutton.innerHTML = 'copy';
+
+        function copyingDone() {
+            copybutton.innerHTML = 'copied!';
+            setTimeout(() => {
+                copybutton.innerHTML = 'copy';
+            }, 2000);
+        }
+
+        copybutton.addEventListener('click', (cb) => {
+            if ('clipboard' in navigator) {
+                navigator.clipboard.writeText(codeblock.textContent);
+                copyingDone();
+                return;
+            }
+
+            const range = document.createRange();
+            range.selectNodeContents(codeblock);
+            const selection = window.getSelection();
+            selection.removeAllRanges();
+            selection.addRange(range);
+            try {
+                document.execCommand('copy');
+                copyingDone();
+            } catch (e) { };
+            selection.removeRange(range);
+        });
+
+        if (container.classList.contains("highlight")) {
+            container.appendChild(copybutton);
+        } else if (container.parentNode.firstChild == container) {
+            
+        } else if (codeblock.parentNode.parentNode.parentNode.parentNode.parentNode.nodeName == "TABLE") {
+            
+            codeblock.parentNode.parentNode.parentNode.parentNode.parentNode.appendChild(copybutton);
+        } else {
+            
+            codeblock.parentNode.appendChild(copybutton);
+        }
+    });
+</script>
+</body>
+
+</html>

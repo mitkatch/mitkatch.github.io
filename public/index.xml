@@ -6,8 +6,27 @@
     <description>Recent content on HVAC-Vibe</description>
     <generator>Hugo</generator>
     <language>en-us</language>
-    <lastBuildDate>Sat, 04 Apr 2026 00:00:00 +0000</lastBuildDate>
+    <lastBuildDate>Thu, 04 Jun 2026 00:00:00 +0000</lastBuildDate>
     <atom:link href="http://localhost:1313/index.xml" rel="self" type="application/rss+xml" />
+    <item>
+      <title>HVAC-Vibe Database Reference</title>
+      <link>http://localhost:1313/db-reference/</link>
+      <pubDate>Thu, 04 Jun 2026 00:00:00 +0000</pubDate>
+      <guid>http://localhost:1313/db-reference/</guid>
+      <description>&lt;iframe src=&#34;http://localhost:1313/hvac_db_reference.html&#34;
+        width=&#34;100%&#34;
+        height=&#34;900px&#34;
+        frameborder=&#34;0&#34;
+        style=&#34;border:none;border-radius:8px;&#34;&gt;
+&lt;/iframe&gt;</description>
+    </item>
+    <item>
+      <title>Thread Border Router on Raspberry Pi Zero 2W with XIAO nRF52840</title>
+      <link>http://localhost:1313/posts/thread_rcp_pi_guide/</link>
+      <pubDate>Mon, 01 Jun 2026 00:00:00 +0000</pubDate>
+      <guid>http://localhost:1313/posts/thread_rcp_pi_guide/</guid>
+      <description>This guide covers adding a Thread network interface to a Raspberry Pi Zero 2W using a Seeed XIAO nRF52840 as the Radio Co-Processor (RCP). The XIAO connects to the Pi via UART pins and runs OpenThread RCP firmware, while the Pi runs `otbr-agent` as the Thread Border Router.</description>
+    </item>
     <item>
       <title>HVAC-Vibe Live Dashboard</title>
       <link>http://localhost:1313/dashboard/</link>
@@ -47,6 +66,79 @@
       <pubDate>Fri, 27 Mar 2026 00:00:00 +0000</pubDate>
       <guid>http://localhost:1313/posts/wifi-provisioning-post/</guid>
       <description>Every tutorial assumes Raspbian and wpa_supplicant. This one doesn&amp;#39;t. A complete guide to headless WiFi provisioning on Ubuntu cloud-init with NetworkManager, hostapd, and dnsmasq — including every failure mode I hit.</description>
+    </item>
+    <item>
+      <title></title>
+      <link>http://localhost:1313/posts/coprocessor-mac-build-guide/</link>
+      <pubDate>Mon, 01 Jan 0001 00:00:00 +0000</pubDate>
+      <guid>http://localhost:1313/posts/coprocessor-mac-build-guide/</guid>
+      <description>&lt;h1 id=&#34;otbr-coprocessor-build-guide--mac-air-linux-vs-pi&#34;&gt;OTBR Coprocessor Build Guide — Mac Air (Linux) vs Pi&lt;/h1&gt;
+&lt;h2 id=&#34;overview&#34;&gt;Overview&lt;/h2&gt;
+&lt;p&gt;This document covers building the nRF52840 XIAO Sense RCP (Radio Co-Processor) firmware for use with OpenThread Border Router (OTBR) on a Mac Air running Linux Mint, and the differences compared to the Pi Zero 2W setup.&lt;/p&gt;
+&lt;hr&gt;
+&lt;h2 id=&#34;pi-zero-2w-vs-mac-air--core-difference&#34;&gt;Pi Zero 2W vs Mac Air — Core Difference&lt;/h2&gt;
+&lt;table&gt;
+  &lt;thead&gt;
+      &lt;tr&gt;
+          &lt;th&gt;Aspect&lt;/th&gt;
+          &lt;th&gt;Pi Zero 2W&lt;/th&gt;
+          &lt;th&gt;Mac Air (Linux Mint)&lt;/th&gt;
+      &lt;/tr&gt;
+  &lt;/thead&gt;
+  &lt;tbody&gt;
+      &lt;tr&gt;
+          &lt;td&gt;RCP connection&lt;/td&gt;
+          &lt;td&gt;UART GPIO pins&lt;/td&gt;
+          &lt;td&gt;USB CDC ACM&lt;/td&gt;
+      &lt;/tr&gt;
+      &lt;tr&gt;
+          &lt;td&gt;Transport&lt;/td&gt;
+          &lt;td&gt;Hardware serial&lt;/td&gt;
+          &lt;td&gt;Virtual serial (USB)&lt;/td&gt;
+      &lt;/tr&gt;
+      &lt;tr&gt;
+          &lt;td&gt;Overlay&lt;/td&gt;
+          &lt;td&gt;&lt;code&gt;zephyr,ot-uart = &amp;amp;uart0&lt;/code&gt;&lt;/td&gt;
+          &lt;td&gt;&lt;code&gt;zephyr,ot-uart = &amp;amp;board_cdc_acm_uart&lt;/code&gt;&lt;/td&gt;
+      &lt;/tr&gt;
+      &lt;tr&gt;
+          &lt;td&gt;USB stack needed&lt;/td&gt;
+          &lt;td&gt;No&lt;/td&gt;
+          &lt;td&gt;Yes&lt;/td&gt;
+      &lt;/tr&gt;
+      &lt;tr&gt;
+          &lt;td&gt;&lt;code&gt;usb_enable()&lt;/code&gt; in main.c&lt;/td&gt;
+          &lt;td&gt;No&lt;/td&gt;
+          &lt;td&gt;Yes&lt;/td&gt;
+      &lt;/tr&gt;
+      &lt;tr&gt;
+          &lt;td&gt;OTBR launch&lt;/td&gt;
+          &lt;td&gt;Native install&lt;/td&gt;
+          &lt;td&gt;Docker container&lt;/td&gt;
+      &lt;/tr&gt;
+  &lt;/tbody&gt;
+&lt;/table&gt;
+&lt;hr&gt;
+&lt;h2 id=&#34;firmware--pi-build-reference-working&#34;&gt;Firmware — Pi Build (Reference, Working)&lt;/h2&gt;
+&lt;h3 id=&#34;boardsxiao_bleoverlay&#34;&gt;&lt;code&gt;boards/xiao_ble.overlay&lt;/code&gt;&lt;/h3&gt;
+&lt;div class=&#34;highlight&#34;&gt;&lt;pre tabindex=&#34;0&#34; style=&#34;color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;&#34;&gt;&lt;code class=&#34;language-devicetree&#34; data-lang=&#34;devicetree&#34;&gt;&lt;span style=&#34;display:flex;&#34;&gt;&lt;span&gt;&lt;span style=&#34;color:#a6e22e&#34;&gt;/&lt;/span&gt;&lt;span style=&#34;color:#75715e&#34;&gt; &lt;/span&gt;{
+&lt;/span&gt;&lt;/span&gt;&lt;span style=&#34;display:flex;&#34;&gt;&lt;span&gt;    &lt;span style=&#34;color:#a6e22e&#34;&gt;chosen&lt;/span&gt;&lt;span style=&#34;color:#75715e&#34;&gt; &lt;/span&gt;{
+&lt;/span&gt;&lt;/span&gt;&lt;span style=&#34;display:flex;&#34;&gt;&lt;span&gt;        &lt;span style=&#34;color:#a6e22e&#34;&gt;zephyr&lt;/span&gt;,&lt;span style=&#34;color:#a6e22e&#34;&gt;ot-uart&lt;/span&gt; &lt;span style=&#34;color:#f92672&#34;&gt;=&lt;/span&gt; &amp;amp;uart0;
+&lt;/span&gt;&lt;/span&gt;&lt;span style=&#34;display:flex;&#34;&gt;&lt;span&gt;    };
+&lt;/span&gt;&lt;/span&gt;&lt;span style=&#34;display:flex;&#34;&gt;&lt;span&gt;};
+&lt;/span&gt;&lt;/span&gt;&lt;span style=&#34;display:flex;&#34;&gt;&lt;span&gt;&amp;amp;uart0 {
+&lt;/span&gt;&lt;/span&gt;&lt;span style=&#34;display:flex;&#34;&gt;&lt;span&gt;    &lt;span style=&#34;color:#66d9ef&#34;&gt;status&lt;/span&gt; &lt;span style=&#34;color:#f92672&#34;&gt;=&lt;/span&gt; &lt;span style=&#34;color:#e6db74&#34;&gt;&amp;#34;okay&amp;#34;&lt;/span&gt;;
+&lt;/span&gt;&lt;/span&gt;&lt;span style=&#34;display:flex;&#34;&gt;&lt;span&gt;    &lt;span style=&#34;color:#a6e22e&#34;&gt;current-speed&lt;/span&gt; &lt;span style=&#34;color:#f92672&#34;&gt;=&lt;/span&gt; &lt;span style=&#34;color:#f92672&#34;&gt;&amp;lt;&lt;/span&gt;&lt;span style=&#34;color:#ae81ff&#34;&gt;1000000&lt;/span&gt;&lt;span style=&#34;color:#f92672&#34;&gt;&amp;gt;&lt;/span&gt;;
+&lt;/span&gt;&lt;/span&gt;&lt;span style=&#34;display:flex;&#34;&gt;&lt;span&gt;};
+&lt;/span&gt;&lt;/span&gt;&lt;/code&gt;&lt;/pre&gt;&lt;/div&gt;&lt;h3 id=&#34;prjconf-pi&#34;&gt;&lt;code&gt;prj.conf&lt;/code&gt; (Pi)&lt;/h3&gt;
+&lt;div class=&#34;highlight&#34;&gt;&lt;pre tabindex=&#34;0&#34; style=&#34;color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;&#34;&gt;&lt;code class=&#34;language-fallback&#34; data-lang=&#34;fallback&#34;&gt;&lt;span style=&#34;display:flex;&#34;&gt;&lt;span&gt;CONFIG_OPENTHREAD=y
+&lt;/span&gt;&lt;/span&gt;&lt;span style=&#34;display:flex;&#34;&gt;&lt;span&gt;CONFIG_OPENTHREAD_COPROCESSOR=y
+&lt;/span&gt;&lt;/span&gt;&lt;span style=&#34;display:flex;&#34;&gt;&lt;span&gt;CONFIG_OPENTHREAD_COPROCESSOR_RCP=y
+&lt;/span&gt;&lt;/span&gt;&lt;span style=&#34;display:flex;&#34;&gt;&lt;span&gt;CONFIG_OPENTHREAD_NORDIC_LIBRARY_RCP=y
+&lt;/span&gt;&lt;/span&gt;&lt;span style=&#34;display:flex;&#34;&gt;&lt;span&gt;CONFIG_GPIO=y
+&lt;/span&gt;&lt;/span&gt;&lt;span style=&#34;display:flex;&#34;&gt;&lt;span&gt;CONFIG_PM_PARTITION_SIZE_SETTINGS_STORAGE=0x8000
+&lt;/span&gt;&lt;/span&gt;&lt;span style=&#34;display:flex;&#34;&gt;&lt;span&gt;CONFIG_USE_SEGGER_RTT=n
+&lt;/span&gt;&lt;/span&gt;&lt;/code&gt;&lt;/pre&gt;&lt;/div&gt;&lt;p&gt;No USB stack needed — spinel goes directly over UART pins to Pi GPIO.&lt;/p&gt;</description>
     </item>
   </channel>
 </rss>
