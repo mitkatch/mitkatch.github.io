@@ -6,8 +6,15 @@
     <description>Recent content in Raspberry-Pi on HVAC-Vibe</description>
     <generator>Hugo</generator>
     <language>en-us</language>
-    <lastBuildDate>Sat, 04 Apr 2026 00:00:00 +0000</lastBuildDate>
+    <lastBuildDate>Mon, 01 Jun 2026 00:00:00 +0000</lastBuildDate>
     <atom:link href="http://localhost:1313/tags/raspberry-pi/index.xml" rel="self" type="application/rss+xml" />
+    <item>
+      <title>Thread Border Router on Raspberry Pi Zero 2W with XIAO nRF52840</title>
+      <link>http://localhost:1313/posts/thread_rcp_pi_guide/</link>
+      <pubDate>Mon, 01 Jun 2026 00:00:00 +0000</pubDate>
+      <guid>http://localhost:1313/posts/thread_rcp_pi_guide/</guid>
+      <description>This guide covers adding a Thread network interface to a Raspberry Pi Zero 2W using a Seeed XIAO nRF52840 as the Radio Co-Processor (RCP). The XIAO connects to the Pi via UART pins and runs OpenThread RCP firmware, while the Pi runs `otbr-agent` as the Thread Border Router.</description>
+    </item>
     <item>
       <title>HVAC-Vibe: Cloudflare Tunnel Setup Guide</title>
       <link>http://localhost:1313/posts/hvacvibe-cloudflare-tunnel-setup/</link>

@@ -1,0 +1,659 @@
+<!DOCTYPE html>
+<html lang="en" dir="auto" data-theme="auto">
+
+<head><script src="/livereload.js?mindelay=10&amp;v=2&amp;port=1313&amp;path=livereload" data-no-instant defer></script><meta charset="utf-8">
+<meta http-equiv="X-UA-Compatible" content="IE=edge">
+<meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no">
+<meta name="robots" content="noindex, nofollow">
+<title>Thread Border Router on Raspberry Pi Zero 2W with XIAO nRF52840 | HVAC-Vibe</title>
+<meta name="keywords" content="raspberry-pi, ubuntu, networkmanager, hostapd, linux, hvac-vibe, OpenThreads, otbr-agent, multicasting">
+<meta name="description" content="This guide covers adding a Thread network interface to a Raspberry Pi Zero 2W using a Seeed XIAO nRF52840 as the Radio Co-Processor (RCP). The XIAO connects to the Pi via UART pins and runs OpenThread RCP firmware, while the Pi runs `otbr-agent` as the Thread Border Router.">
+<meta name="author" content="Mikhail">
+<link rel="canonical" href="http://localhost:1313/posts/thread_rcp_pi_guide/">
+<link crossorigin="anonymous" href="/assets/css/stylesheet.095dd35f1770042662cc12ab83d350b00de0802eee2b1727ca26b5c9c32da842.css" integrity="sha256-CV3TXxdwBCZizBKrg9NQsA3ggC7uKxcnyia1ycMtqEI=" rel="preload stylesheet" as="style">
+<link rel="icon" href="http://localhost:1313/favicon.ico">
+<link rel="icon" type="image/png" sizes="16x16" href="http://localhost:1313/favicon-16x16.png">
+<link rel="icon" type="image/png" sizes="32x32" href="http://localhost:1313/favicon-32x32.png">
+<link rel="apple-touch-icon" href="http://localhost:1313/apple-touch-icon.png">
+<link rel="mask-icon" href="http://localhost:1313/safari-pinned-tab.svg">
+<meta name="theme-color" content="#2e2e33">
+<meta name="msapplication-TileColor" content="#2e2e33">
+<link rel="alternate" hreflang="en" href="http://localhost:1313/posts/thread_rcp_pi_guide/">
+<noscript>
+    <style>
+        #theme-toggle,
+        .top-link {
+            display: none;
+        }
+
+    </style>
+    <style>
+        @media (prefers-color-scheme: dark) {
+            :root {
+                --theme: rgb(29, 30, 32);
+                --entry: rgb(46, 46, 51);
+                --primary: rgb(218, 218, 219);
+                --secondary: rgb(155, 156, 157);
+                --tertiary: rgb(65, 66, 68);
+                --content: rgb(196, 196, 197);
+                --code-block-bg: rgb(46, 46, 51);
+                --code-bg: rgb(55, 56, 62);
+                --border: rgb(51, 51, 51);
+                color-scheme: dark;
+            }
+
+            .list {
+                background: var(--theme);
+            }
+
+            .toc {
+                background: var(--entry);
+            }
+        }
+
+        @media (prefers-color-scheme: light) {
+            .list::-webkit-scrollbar-thumb {
+                border-color: var(--code-bg);
+            }
+        }
+
+    </style>
+</noscript>
+<script>
+    if (localStorage.getItem("pref-theme") === "dark") {
+        document.querySelector("html").dataset.theme = 'dark';
+    } else if (localStorage.getItem("pref-theme") === "light") {
+       document.querySelector("html").dataset.theme = 'light';
+    } else if (window.matchMedia('(prefers-color-scheme: dark)').matches) {
+        document.querySelector("html").dataset.theme = 'dark';
+    } else {
+        document.querySelector("html").dataset.theme = 'light';
+    }
+
+</script>
+</head>
+<body id="top">
+    <header class="header">
+    <nav class="nav">
+        <div class="logo">
+            <a href="http://localhost:1313/" accesskey="h" title="HVAC-Vibe (Alt + H)">HVAC-Vibe</a>
+            <div class="logo-switches">
+                <button id="theme-toggle" accesskey="t" title="(Alt + T)" aria-label="Toggle theme">
+                    <svg id="moon" xmlns="http://www.w3.org/2000/svg" width="24" height="18" viewBox="0 0 24 24"
+                        fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"
+                        stroke-linejoin="round">
+                        <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path>
+                    </svg>
+                    <svg id="sun" xmlns="http://www.w3.org/2000/svg" width="24" height="18" viewBox="0 0 24 24"
+                        fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"
+                        stroke-linejoin="round">
+                        <circle cx="12" cy="12" r="5"></circle>
+                        <line x1="12" y1="1" x2="12" y2="3"></line>
+                        <line x1="12" y1="21" x2="12" y2="23"></line>
+                        <line x1="4.22" y1="4.22" x2="5.64" y2="5.64"></line>
+                        <line x1="18.36" y1="18.36" x2="19.78" y2="19.78"></line>
+                        <line x1="1" y1="12" x2="3" y2="12"></line>
+                        <line x1="21" y1="12" x2="23" y2="12"></line>
+                        <line x1="4.22" y1="19.78" x2="5.64" y2="18.36"></line>
+                        <line x1="18.36" y1="5.64" x2="19.78" y2="4.22"></line>
+                    </svg>
+                </button>
+            </div>
+        </div>
+        <ul id="menu">
+            <li>
+                <a href="http://localhost:1313/architecture/" title="Architecture">
+                    <span>Architecture</span>
+                </a>
+            </li>
+            <li>
+                <a href="http://localhost:1313/posts/" title="Posts">
+                    <span>Posts</span>
+                </a>
+            </li>
+            <li>
+                <a href="http://localhost:1313/dashboard/" title="Dashboard">
+                    <span>Dashboard</span>
+                </a>
+            </li>
+            <li>
+                <a href="http://localhost:1313/db-reference/" title="DB Reference">
+                    <span>DB Reference</span>
+                </a>
+            </li>
+        </ul>
+    </nav>
+</header>
+<main class="main">
+
+<article class="post-single">
+  <header class="post-header">
+    <div class="breadcrumbs"><a href="http://localhost:1313/">Home</a>&nbsp;»&nbsp;<a href="http://localhost:1313/posts/">Posts</a></div>
+    <h1 class="post-title entry-hint-parent">
+      Thread Border Router on Raspberry Pi Zero 2W with XIAO nRF52840
+    </h1>
+    <div class="post-description">
+      This guide covers adding a Thread network interface to a Raspberry Pi Zero 2W using a Seeed XIAO nRF52840 as the Radio Co-Processor (RCP). The XIAO connects to the Pi via UART pins and runs OpenThread RCP firmware, while the Pi runs `otbr-agent` as the Thread Border Router.
+    </div>
+    <div class="post-meta"><span title='2026-06-01 00:00:00 +0000 UTC'>June 1, 2026</span>&nbsp;·&nbsp;<span>8 min</span>&nbsp;·&nbsp;<span>Mikhail</span>
+
+</div>
+  </header> 
+  <div class="post-content"><div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-text" data-lang="text"><span style="display:flex;"><span>XIAO nRF52840 (RCP firmware)
+</span></span><span style="display:flex;"><span>    ↕ UART @ 1Mbaud (4 wires)
+</span></span><span style="display:flex;"><span>Raspberry Pi Zero 2W (otbr-agent)
+</span></span><span style="display:flex;"><span>    ↕ WiFi
+</span></span><span style="display:flex;"><span>Your application / MQTT broker
+</span></span></code></pre></div><p><strong>Target use case:</strong> Indoor sensor mesh where Thread nodes push data to the Pi over IPv6 UDP. No LAN bridging required.</p>
+<hr>
+<h2 id="hardware">Hardware<a hidden class="anchor" aria-hidden="true" href="#hardware">#</a></h2>
+<ul>
+<li>Raspberry Pi Zero 2W (Debian Trixie / 64-bit)</li>
+<li>Seeed XIAO nRF52840</li>
+<li>4x dupont jumper wires (female)</li>
+<li>USB-C cable (to power XIAO and provide UART path during development)</li>
+</ul>
+<hr>
+<h2 id="part-1--build-rcp-firmware-for-xiao">Part 1 — Build RCP Firmware for XIAO<a hidden class="anchor" aria-hidden="true" href="#part-1--build-rcp-firmware-for-xiao">#</a></h2>
+<h3 id="prerequisites-windows-nrf-connect-sdk-v321">Prerequisites (Windows, nRF Connect SDK v3.2.1+)<a hidden class="anchor" aria-hidden="true" href="#prerequisites-windows-nrf-connect-sdk-v321">#</a></h3>
+<ul>
+<li>VS Code with nRF Connect for VS Code extension</li>
+<li>nRF Connect SDK v3.2.1 installed</li>
+</ul>
+<h3 id="project-setup">Project Setup<a hidden class="anchor" aria-hidden="true" href="#project-setup">#</a></h3>
+<p>Create a new application based on the coprocessor sample:</p>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-text" data-lang="text"><span style="display:flex;"><span>nRF Connect → Create Application → Browse Samples → openthread/coprocessor
+</span></span><span style="display:flex;"><span>Board: xiao_ble
+</span></span></code></pre></div><h3 id="prjconf">prj.conf<a hidden class="anchor" aria-hidden="true" href="#prjconf">#</a></h3>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-bash" data-lang="bash"><span style="display:flex;"><span><span style="color:#75715e"># OpenThread RCP core</span>
+</span></span><span style="display:flex;"><span>CONFIG_OPENTHREAD<span style="color:#f92672">=</span>y
+</span></span><span style="display:flex;"><span>CONFIG_OPENTHREAD_COPROCESSOR<span style="color:#f92672">=</span>y
+</span></span><span style="display:flex;"><span>CONFIG_OPENTHREAD_COPROCESSOR_RCP<span style="color:#f92672">=</span>y
+</span></span><span style="display:flex;"><span>
+</span></span><span style="display:flex;"><span><span style="color:#75715e"># Nordic RCP library</span>
+</span></span><span style="display:flex;"><span>CONFIG_OPENTHREAD_NORDIC_LIBRARY_RCP<span style="color:#f92672">=</span>y
+</span></span><span style="display:flex;"><span>
+</span></span><span style="display:flex;"><span><span style="color:#75715e"># Keep GPIO on for UART</span>
+</span></span><span style="display:flex;"><span>CONFIG_GPIO<span style="color:#f92672">=</span>y
+</span></span><span style="display:flex;"><span>
+</span></span><span style="display:flex;"><span><span style="color:#75715e"># Storage</span>
+</span></span><span style="display:flex;"><span>CONFIG_PM_PARTITION_SIZE_SETTINGS_STORAGE<span style="color:#f92672">=</span>0x8000
+</span></span><span style="display:flex;"><span>
+</span></span><span style="display:flex;"><span><span style="color:#75715e"># Disable RTT</span>
+</span></span><span style="display:flex;"><span>CONFIG_USE_SEGGER_RTT<span style="color:#f92672">=</span>n
+</span></span></code></pre></div><h3 id="board-overlay--boardsxiao_bleoverlay">Board Overlay — boards/xiao_ble.overlay<a hidden class="anchor" aria-hidden="true" href="#board-overlay--boardsxiao_bleoverlay">#</a></h3>
+<p>This is critical — without this file the firmware has no UART assigned for spinel and will not respond.</p>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-json" data-lang="json"><span style="display:flex;"><span><span style="color:#960050;background-color:#1e0010">/</span> {
+</span></span><span style="display:flex;"><span>    <span style="color:#960050;background-color:#1e0010">chosen</span> <span style="color:#960050;background-color:#1e0010">{</span>
+</span></span><span style="display:flex;"><span>        <span style="color:#960050;background-color:#1e0010">zephyr,ot-uart</span> <span style="color:#960050;background-color:#1e0010">=</span> <span style="color:#960050;background-color:#1e0010">&amp;uart0;</span>
+</span></span><span style="display:flex;"><span>    }<span style="color:#960050;background-color:#1e0010">;</span>
+</span></span><span style="display:flex;"><span><span style="color:#960050;background-color:#1e0010">};</span>
+</span></span><span style="display:flex;"><span>
+</span></span><span style="display:flex;"><span><span style="color:#960050;background-color:#1e0010">&amp;uart</span><span style="color:#ae81ff">0</span> {
+</span></span><span style="display:flex;"><span>    <span style="color:#960050;background-color:#1e0010">status</span> <span style="color:#960050;background-color:#1e0010">=</span> <span style="color:#f92672">&#34;okay&#34;</span><span style="color:#960050;background-color:#1e0010">;</span>
+</span></span><span style="display:flex;"><span>    <span style="color:#960050;background-color:#1e0010">current-speed</span> <span style="color:#960050;background-color:#1e0010">=</span> <span style="color:#960050;background-color:#1e0010">&lt;</span><span style="color:#ae81ff">1000000</span><span style="color:#960050;background-color:#1e0010">&gt;;</span>
+</span></span><span style="display:flex;"><span>}<span style="color:#960050;background-color:#1e0010">;</span>
+</span></span></code></pre></div><blockquote>
+<p><strong>Note:</strong> <code>uart0</code> on xiao_ble maps to P1.11 (TX) and P1.12 (RX) per <code>xiao_ble-pinctrl.dtsi</code>. These are the pins labeled <strong>TX</strong> and <strong>RX</strong> on the physical board (D6/D7).</p>
+</blockquote>
+<h3 id="verify-overlay-was-applied">Verify Overlay Was Applied<a hidden class="anchor" aria-hidden="true" href="#verify-overlay-was-applied">#</a></h3>
+<p>Before flashing, confirm <code>ot-uart</code> is in the built device tree:</p>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-powershell" data-lang="powershell"><span style="display:flex;"><span>Select-String -Path <span style="color:#e6db74">&#34;C:\path\to\project\build\coprocessor\zephyr\zephyr.dts&#34;</span> -Pattern <span style="color:#e6db74">&#34;ot-uart&#34;</span>
+</span></span></code></pre></div><p>You should see:</p>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-text" data-lang="text"><span style="display:flex;"><span>zephyr,ot-uart = &amp;uart0;   /* from xiao_ble.overlay */
+</span></span></code></pre></div><p>If nothing is returned — the overlay was not picked up. Check the project directory and rebuild.</p>
+<h3 id="flash-to-xiao">Flash to XIAO<a hidden class="anchor" aria-hidden="true" href="#flash-to-xiao">#</a></h3>
+<ol>
+<li>Double-tap the reset button on XIAO — RGB LED pulses, drive appears as <code>XIAO-SENSE</code></li>
+<li>Drag <code>build/coprocessor/zephyr/zephyr.uf2</code> onto the drive</li>
+<li>Drive disconnects automatically — XIAO reboots into RCP firmware</li>
+<li>Verify: XIAO appears as COM port (e.g. COM11) — LED off = RCP running correctly</li>
+</ol>
+<hr>
+<h2 id="part-2--prepare-raspberry-pi">Part 2 — Prepare Raspberry Pi<a hidden class="anchor" aria-hidden="true" href="#part-2--prepare-raspberry-pi">#</a></h2>
+<h3 id="enable-spi1-if-display-hat-is-present">Enable SPI1 (if display HAT is present)<a hidden class="anchor" aria-hidden="true" href="#enable-spi1-if-display-hat-is-present">#</a></h3>
+<p>If a Waveshare or similar HAT occupies SPI0, enable SPI1 for other peripherals.</p>
+<p>Edit <code>/boot/firmware/config.txt</code> (Debian Trixie uses this path, not <code>/boot/config.txt</code>):</p>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-ini" data-lang="ini"><span style="display:flex;"><span><span style="color:#66d9ef">[all]</span>
+</span></span><span style="display:flex;"><span><span style="color:#a6e22e">enable_uart</span><span style="color:#f92672">=</span><span style="color:#e6db74">1</span>
+</span></span><span style="display:flex;"><span><span style="color:#a6e22e">dtparam</span><span style="color:#f92672">=</span><span style="color:#e6db74">spi=on</span>
+</span></span><span style="display:flex;"><span><span style="color:#a6e22e">dtoverlay</span><span style="color:#f92672">=</span><span style="color:#e6db74">waveshare35b-v2       # your display overlay</span>
+</span></span><span style="display:flex;"><span><span style="color:#a6e22e">dtoverlay</span><span style="color:#f92672">=</span><span style="color:#e6db74">spi1-1cs              # enable SPI1</span>
+</span></span><span style="display:flex;"><span><span style="color:#a6e22e">dtoverlay</span><span style="color:#f92672">=</span><span style="color:#e6db74">disable-bt            # free ttyAMA0 from Bluetooth</span>
+</span></span><span style="display:flex;"><span><span style="color:#a6e22e">extra_transpose_buffer</span><span style="color:#f92672">=</span><span style="color:#e6db74">2</span>
+</span></span><span style="display:flex;"><span><span style="color:#a6e22e">dtoverlay</span><span style="color:#f92672">=</span><span style="color:#e6db74">dwc2</span>
+</span></span></code></pre></div><blockquote>
+<p><strong>Important:</strong> On Debian Trixie, <code>/boot/firmware/config.txt</code> is the active config. Edits to <code>/boot/config.txt</code> are ignored. Verify with <code>dtoverlay -l</code> after reboot.</p>
+</blockquote>
+<p>Reboot and verify:</p>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-bash" data-lang="bash"><span style="display:flex;"><span>ls /dev/spidev*      <span style="color:#75715e"># spidev0.0, spidev0.1 (display), spidev1.0 (free)</span>
+</span></span><span style="display:flex;"><span>ls /dev/ttyAMA*      <span style="color:#75715e"># ttyAMA0 (free for RCP)</span>
+</span></span></code></pre></div><h3 id="free-ttyama0-from-agetty">Free ttyAMA0 from agetty<a hidden class="anchor" aria-hidden="true" href="#free-ttyama0-from-agetty">#</a></h3>
+<p>By default, systemd runs a login terminal on ttyAMA0. This blocks otbr-agent from opening the port.</p>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-bash" data-lang="bash"><span style="display:flex;"><span>sudo systemctl mask serial-getty@ttyAMA0
+</span></span><span style="display:flex;"><span>sudo systemctl stop serial-getty@ttyAMA0
+</span></span><span style="display:flex;"><span>
+</span></span><span style="display:flex;"><span><span style="color:#75715e"># Verify it&#39;s free</span>
+</span></span><span style="display:flex;"><span>sudo lsof /dev/ttyAMA0
+</span></span><span style="display:flex;"><span><span style="color:#75715e"># Should return nothing</span>
+</span></span></code></pre></div><h3 id="load-required-kernel-module">Load Required Kernel Module<a hidden class="anchor" aria-hidden="true" href="#load-required-kernel-module">#</a></h3>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-bash" data-lang="bash"><span style="display:flex;"><span>sudo modprobe mac802154
+</span></span></code></pre></div><p>Make it persistent:</p>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-bash" data-lang="bash"><span style="display:flex;"><span>echo <span style="color:#e6db74">&#34;mac802154&#34;</span> | sudo tee -a /etc/modules
+</span></span></code></pre></div><hr>
+<h2 id="part-3--wire-xiao-to-pi">Part 3 — Wire XIAO to Pi<a hidden class="anchor" aria-hidden="true" href="#part-3--wire-xiao-to-pi">#</a></h2>
+<h3 id="pin-connections">Pin Connections<a hidden class="anchor" aria-hidden="true" href="#pin-connections">#</a></h3>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-text" data-lang="text"><span style="display:flex;"><span>XIAO nRF52840          Pi Zero 2W GPIO Header
+</span></span><span style="display:flex;"><span>─────────────          ──────────────────────
+</span></span><span style="display:flex;"><span>TX  (D6 / P1.11)  →    Pin 10 (GPIO15 / RXD0)
+</span></span><span style="display:flex;"><span>RX  (D7 / P1.12)  →    Pin 8  (GPIO14 / TXD0)
+</span></span><span style="display:flex;"><span>GND               →    Pin 6  (GND)
+</span></span><span style="display:flex;"><span>VBUS (5V)         →    Pin 2  (5V)
+</span></span></code></pre></div><blockquote>
+<p><strong>Critical notes:</strong></p>
+<ul>
+<li>TX → RX, RX → TX (crossed, not straight through)</li>
+<li>Power XIAO from VBUS (5V), not 3V3 — the 3V3 pin on XIAO is an OUTPUT from the onboard regulator, not an input</li>
+<li>If display HAT covers GPIO header, only pins 1–10 are accessible from the exposed corner</li>
+</ul>
+</blockquote>
+<h3 id="verify-uart-loopback-pi-side-only-no-xiao">Verify UART Loopback (Pi side only, no XIAO)<a hidden class="anchor" aria-hidden="true" href="#verify-uart-loopback-pi-side-only-no-xiao">#</a></h3>
+<p>Before connecting XIAO, verify Pi UART works:</p>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-bash" data-lang="bash"><span style="display:flex;"><span>sudo apt install python3-serial -y
+</span></span><span style="display:flex;"><span>
+</span></span><span style="display:flex;"><span><span style="color:#75715e"># Bridge Pin 8 to Pin 10 with a wire, then:</span>
+</span></span><span style="display:flex;"><span>sudo python3 -c <span style="color:#e6db74">&#34;
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">import serial
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">s = serial.Serial(&#39;/dev/ttyAMA0&#39;, 1000000, timeout=1)
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">s.write(b&#39;hello&#39;)
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">print(s.read(10))
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">&#34;</span>
+</span></span><span style="display:flex;"><span><span style="color:#75715e"># Should print: b&#39;hello&#39;</span>
+</span></span></code></pre></div><hr>
+<h2 id="part-4--build-otbr-on-linux-cross-compile-for-pi">Part 4 — Build OTBR on Linux (Cross-Compile for Pi)<a hidden class="anchor" aria-hidden="true" href="#part-4--build-otbr-on-linux-cross-compile-for-pi">#</a></h2>
+<p>The Pi Zero 2W has insufficient RAM to compile OTBR natively. Cross-compile on a Linux machine (Ubuntu/Mint).</p>
+<h3 id="install-cross-compile-tools">Install Cross-Compile Tools<a hidden class="anchor" aria-hidden="true" href="#install-cross-compile-tools">#</a></h3>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-bash" data-lang="bash"><span style="display:flex;"><span>sudo apt update
+</span></span><span style="display:flex;"><span>sudo apt install -y git cmake ninja-build python3 <span style="color:#ae81ff">\
+</span></span></span><span style="display:flex;"><span>  gcc-aarch64-linux-gnu g++-aarch64-linux-gnu <span style="color:#ae81ff">\
+</span></span></span><span style="display:flex;"><span>  libdbus-1-dev libavahi-client-dev <span style="color:#ae81ff">\
+</span></span></span><span style="display:flex;"><span>  libboost-dev libboost-filesystem-dev <span style="color:#ae81ff">\
+</span></span></span><span style="display:flex;"><span>  libboost-system-dev libnetfilter-queue-dev <span style="color:#ae81ff">\
+</span></span></span><span style="display:flex;"><span>  pkg-config libgtest-dev libsystemd-dev
+</span></span></code></pre></div><h3 id="clone-otbr">Clone OTBR<a hidden class="anchor" aria-hidden="true" href="#clone-otbr">#</a></h3>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-bash" data-lang="bash"><span style="display:flex;"><span>cd ~
+</span></span><span style="display:flex;"><span>git clone https://github.com/openthread/ot-br-posix.git
+</span></span><span style="display:flex;"><span>cd ot-br-posix
+</span></span><span style="display:flex;"><span>git submodule update --init --recursive
+</span></span></code></pre></div><h3 id="create-toolchain-file">Create Toolchain File<a hidden class="anchor" aria-hidden="true" href="#create-toolchain-file">#</a></h3>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-bash" data-lang="bash"><span style="display:flex;"><span>mkdir -p ~/ot-br-posix/cmake/toolchain
+</span></span><span style="display:flex;"><span>
+</span></span><span style="display:flex;"><span>cat &gt; ~/ot-br-posix/cmake/toolchain/aarch64.cmake <span style="color:#e6db74">&lt;&lt; &#39;EOF&#39;
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">set(CMAKE_SYSTEM_NAME Linux)
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">set(CMAKE_SYSTEM_PROCESSOR aarch64)
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">set(CMAKE_C_COMPILER aarch64-linux-gnu-gcc)
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">set(CMAKE_CXX_COMPILER aarch64-linux-gnu-g++)
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">set(CMAKE_FIND_ROOT_PATH_MODE_PROGRAM NEVER)
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">set(CMAKE_FIND_ROOT_PATH_MODE_LIBRARY ONLY)
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">set(CMAKE_FIND_ROOT_PATH_MODE_INCLUDE ONLY)
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">EOF</span>
+</span></span></code></pre></div><h3 id="patch-multicast-routing-required-for-rpi-kernel">Patch Multicast Routing (Required for RPi Kernel)<a hidden class="anchor" aria-hidden="true" href="#patch-multicast-routing-required-for-rpi-kernel">#</a></h3>
+<p>The RPi kernel does not include <code>ip6mr</code> (IPv6 multicast routing). OTBR&rsquo;s <code>InitMulticastRouterSock()</code> calls <code>VerifyOrDie</code> which crashes the agent. Patch it to fail gracefully:</p>
+<p>Edit <code>~/ot-br-posix/src/host/posix/multicast_routing_manager.cpp</code>, find <code>InitMulticastRouterSock()</code> and replace the two <code>VerifyOrDie</code> calls:</p>
+<p><strong>Before:</strong></p>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-cpp" data-lang="cpp"><span style="display:flex;"><span>mMulticastRouterSock <span style="color:#f92672">=</span> SocketWithCloseExec(AF_INET6, SOCK_RAW, IPPROTO_ICMPV6, kSocketBlock);
+</span></span><span style="display:flex;"><span>VerifyOrDie(mMulticastRouterSock <span style="color:#f92672">!=</span> <span style="color:#f92672">-</span><span style="color:#ae81ff">1</span>, <span style="color:#e6db74">&#34;Failed to create socket&#34;</span>);
+</span></span><span style="display:flex;"><span>VerifyOrDie(<span style="color:#ae81ff">0</span> <span style="color:#f92672">==</span> setsockopt(mMulticastRouterSock, IPPROTO_IPV6, MRT6_INIT, <span style="color:#f92672">&amp;</span>one, <span style="color:#66d9ef">sizeof</span>(one)),
+</span></span><span style="display:flex;"><span>            <span style="color:#e6db74">&#34;Failed to enable multicast forwarding&#34;</span>);
+</span></span></code></pre></div><p><strong>After:</strong></p>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-cpp" data-lang="cpp"><span style="display:flex;"><span>mMulticastRouterSock <span style="color:#f92672">=</span> SocketWithCloseExec(AF_INET6, SOCK_RAW, IPPROTO_ICMPV6, kSocketBlock);
+</span></span><span style="display:flex;"><span><span style="color:#66d9ef">if</span> (mMulticastRouterSock <span style="color:#f92672">==</span> <span style="color:#f92672">-</span><span style="color:#ae81ff">1</span>) {
+</span></span><span style="display:flex;"><span>    otbrLogWarning(<span style="color:#e6db74">&#34;Multicast routing not available - skipping&#34;</span>);
+</span></span><span style="display:flex;"><span>    <span style="color:#66d9ef">return</span>;
+</span></span><span style="display:flex;"><span>}
+</span></span><span style="display:flex;"><span><span style="color:#66d9ef">if</span> (<span style="color:#ae81ff">0</span> <span style="color:#f92672">!=</span> setsockopt(mMulticastRouterSock, IPPROTO_IPV6, MRT6_INIT, <span style="color:#f92672">&amp;</span>one, <span style="color:#66d9ef">sizeof</span>(one))) {
+</span></span><span style="display:flex;"><span>    otbrLogWarning(<span style="color:#e6db74">&#34;Failed to enable multicast forwarding - skipping&#34;</span>);
+</span></span><span style="display:flex;"><span>    close(mMulticastRouterSock);
+</span></span><span style="display:flex;"><span>    mMulticastRouterSock <span style="color:#f92672">=</span> <span style="color:#f92672">-</span><span style="color:#ae81ff">1</span>;
+</span></span><span style="display:flex;"><span>    <span style="color:#66d9ef">return</span>;
+</span></span><span style="display:flex;"><span>}
+</span></span></code></pre></div><blockquote>
+<p><strong>Why this is safe:</strong> Multicast routing is only needed for bridging Thread traffic to the LAN. For a Pi that acts as the data sink (sensors push UDP to Pi directly), unicast routing is sufficient and multicast routing is never used.</p>
+</blockquote>
+<h3 id="build">Build<a hidden class="anchor" aria-hidden="true" href="#build">#</a></h3>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-bash" data-lang="bash"><span style="display:flex;"><span>mkdir -p ~/ot-br-posix/build <span style="color:#f92672">&amp;&amp;</span> cd ~/ot-br-posix/build
+</span></span><span style="display:flex;"><span>
+</span></span><span style="display:flex;"><span>cmake .. <span style="color:#ae81ff">\
+</span></span></span><span style="display:flex;"><span>  -GNinja <span style="color:#ae81ff">\
+</span></span></span><span style="display:flex;"><span>  -DCMAKE_TOOLCHAIN_FILE<span style="color:#f92672">=</span>../cmake/toolchain/aarch64.cmake <span style="color:#ae81ff">\
+</span></span></span><span style="display:flex;"><span>  -DOTBR_BORDER_ROUTING<span style="color:#f92672">=</span>ON <span style="color:#ae81ff">\
+</span></span></span><span style="display:flex;"><span>  -DOTBR_REST<span style="color:#f92672">=</span>OFF <span style="color:#ae81ff">\
+</span></span></span><span style="display:flex;"><span>  -DOTBR_WEB<span style="color:#f92672">=</span>OFF <span style="color:#ae81ff">\
+</span></span></span><span style="display:flex;"><span>  -DBUILD_TESTING<span style="color:#f92672">=</span>OFF <span style="color:#ae81ff">\
+</span></span></span><span style="display:flex;"><span>  -DCMAKE_DISABLE_FIND_PACKAGE_Systemd<span style="color:#f92672">=</span>TRUE <span style="color:#ae81ff">\
+</span></span></span><span style="display:flex;"><span>  -DLIBSYSTEMD_LIBRARIES<span style="color:#f92672">=</span><span style="color:#e6db74">&#34;&#34;</span> <span style="color:#ae81ff">\
+</span></span></span><span style="display:flex;"><span>  -DLIBSYSTEMD_FOUND<span style="color:#f92672">=</span>FALSE <span style="color:#ae81ff">\
+</span></span></span><span style="display:flex;"><span>  -DCMAKE_BUILD_TYPE<span style="color:#f92672">=</span>Release
+</span></span><span style="display:flex;"><span>
+</span></span><span style="display:flex;"><span>ninja -j4
+</span></span></code></pre></div><h3 id="copy-to-pi">Copy to Pi<a hidden class="anchor" aria-hidden="true" href="#copy-to-pi">#</a></h3>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-bash" data-lang="bash"><span style="display:flex;"><span>scp ~/ot-br-posix/build/src/agent/otbr-agent user@hvacvibe.local:~/
+</span></span></code></pre></div><h3 id="install-on-pi">Install on Pi<a hidden class="anchor" aria-hidden="true" href="#install-on-pi">#</a></h3>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-bash" data-lang="bash"><span style="display:flex;"><span>sudo mv ~/otbr-agent /usr/local/sbin/otbr-agent
+</span></span><span style="display:flex;"><span>sudo chmod +x /usr/local/sbin/otbr-agent
+</span></span></code></pre></div><hr>
+<h2 id="part-5--run-and-test">Part 5 — Run and Test<a hidden class="anchor" aria-hidden="true" href="#part-5--run-and-test">#</a></h2>
+<h3 id="start-otbr-agent">Start otbr-agent<a hidden class="anchor" aria-hidden="true" href="#start-otbr-agent">#</a></h3>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-bash" data-lang="bash"><span style="display:flex;"><span>sudo otbr-agent -v -I wpan0 -B wlan0 <span style="color:#ae81ff">\
+</span></span></span><span style="display:flex;"><span>  --vendor-name <span style="color:#e6db74">&#34;OTBR&#34;</span> <span style="color:#ae81ff">\
+</span></span></span><span style="display:flex;"><span>  --model-name <span style="color:#e6db74">&#34;RaspberryPi&#34;</span> <span style="color:#ae81ff">\
+</span></span></span><span style="display:flex;"><span>  spinel+hdlc+uart:///dev/ttyAMA0?uart-baudrate<span style="color:#f92672">=</span><span style="color:#ae81ff">1000000</span>
+</span></span></code></pre></div><p>Successful output looks like:</p>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-text" data-lang="text"><span style="display:flex;"><span>[NOTE]-AGENT---: Running 0.3.0-thread-reference-...
+</span></span><span style="display:flex;"><span>[INFO]-APP-----: Radio Co-processor version: OPENTHREAD/ncs-thread-reference-...; Zephyr; ...
+</span></span></code></pre></div><h3 id="form-a-thread-network">Form a Thread Network<a hidden class="anchor" aria-hidden="true" href="#form-a-thread-network">#</a></h3>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-bash" data-lang="bash"><span style="display:flex;"><span>sudo ot-ctl dataset init new
+</span></span><span style="display:flex;"><span>sudo ot-ctl dataset commit active
+</span></span><span style="display:flex;"><span>sudo ot-ctl ifconfig up
+</span></span><span style="display:flex;"><span>sudo ot-ctl thread start
+</span></span><span style="display:flex;"><span>sleep <span style="color:#ae81ff">10</span>
+</span></span><span style="display:flex;"><span>sudo ot-ctl state
+</span></span></code></pre></div><p>Expected: <code>leader</code></p>
+<h3 id="verify-network">Verify Network<a hidden class="anchor" aria-hidden="true" href="#verify-network">#</a></h3>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-bash" data-lang="bash"><span style="display:flex;"><span>sudo ot-ctl state        <span style="color:#75715e"># leader</span>
+</span></span><span style="display:flex;"><span>sudo ot-ctl ipaddr       <span style="color:#75715e"># list IPv6 addresses</span>
+</span></span><span style="display:flex;"><span>sudo ot-ctl dataset active -x   <span style="color:#75715e"># full dataset (save this for sensor nodes)</span>
+</span></span><span style="display:flex;"><span>sudo ot-ctl networkkey   <span style="color:#75715e"># network key</span>
+</span></span><span style="display:flex;"><span>sudo ot-ctl channel      <span style="color:#75715e"># active channel</span>
+</span></span><span style="display:flex;"><span>sudo ot-ctl panid        <span style="color:#75715e"># PAN ID</span>
+</span></span></code></pre></div><hr>
+<h2 id="part-6--make-it-persistent-systemd-service">Part 6 — Make it Persistent (systemd service)<a hidden class="anchor" aria-hidden="true" href="#part-6--make-it-persistent-systemd-service">#</a></h2>
+<p>Create <code>/etc/systemd/system/otbr-agent.service</code>:</p>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-ini" data-lang="ini"><span style="display:flex;"><span><span style="color:#66d9ef">[Unit]</span>
+</span></span><span style="display:flex;"><span><span style="color:#a6e22e">Description</span><span style="color:#f92672">=</span><span style="color:#e6db74">OpenThread Border Router Agent</span>
+</span></span><span style="display:flex;"><span><span style="color:#a6e22e">After</span><span style="color:#f92672">=</span><span style="color:#e6db74">network.target</span>
+</span></span><span style="display:flex;"><span>
+</span></span><span style="display:flex;"><span><span style="color:#66d9ef">[Service]</span>
+</span></span><span style="display:flex;"><span><span style="color:#a6e22e">ExecStart</span><span style="color:#f92672">=</span><span style="color:#e6db74">/usr/local/sbin/otbr-agent -I wpan0 -B wlan0 \
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">  --vendor-name &#34;OTBR&#34; \
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">  --model-name &#34;RaspberryPi&#34; \
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">  spinel+hdlc+uart:///dev/ttyAMA0?uart-baudrate=1000000</span>
+</span></span><span style="display:flex;"><span><span style="color:#a6e22e">Restart</span><span style="color:#f92672">=</span><span style="color:#e6db74">always</span>
+</span></span><span style="display:flex;"><span><span style="color:#a6e22e">RestartSec</span><span style="color:#f92672">=</span><span style="color:#e6db74">5</span>
+</span></span><span style="display:flex;"><span>
+</span></span><span style="display:flex;"><span><span style="color:#66d9ef">[Install]</span>
+</span></span><span style="display:flex;"><span><span style="color:#a6e22e">WantedBy</span><span style="color:#f92672">=</span><span style="color:#e6db74">multi-user.target</span>
+</span></span></code></pre></div><div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-bash" data-lang="bash"><span style="display:flex;"><span>sudo systemctl daemon-reload
+</span></span><span style="display:flex;"><span>sudo systemctl enable otbr-agent
+</span></span><span style="display:flex;"><span>sudo systemctl start otbr-agent
+</span></span><span style="display:flex;"><span>sudo systemctl status otbr-agent
+</span></span></code></pre></div><hr>
+<h2 id="troubleshooting">Troubleshooting<a hidden class="anchor" aria-hidden="true" href="#troubleshooting">#</a></h2>
+<h3 id="ttyama0-not-appearing">ttyAMA0 not appearing<a hidden class="anchor" aria-hidden="true" href="#ttyama0-not-appearing">#</a></h3>
+<ul>
+<li>Confirm <code>dtoverlay=disable-bt</code> is in <code>/boot/firmware/config.txt</code> (not <code>/boot/config.txt</code>)</li>
+<li>Reboot and check <code>ls /dev/ttyAMA*</code></li>
+</ul>
+<h3 id="agetty-holding-ttyama0">agetty holding ttyAMA0<a hidden class="anchor" aria-hidden="true" href="#agetty-holding-ttyama0">#</a></h3>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-bash" data-lang="bash"><span style="display:flex;"><span>sudo lsof /dev/ttyAMA0       <span style="color:#75715e"># check what&#39;s holding it</span>
+</span></span><span style="display:flex;"><span>sudo systemctl mask serial-getty@ttyAMA0
+</span></span><span style="display:flex;"><span>sudo systemctl stop serial-getty@ttyAMA0
+</span></span></code></pre></div><h3 id="otbr-agent-exits-immediately-exit-code-5">otbr-agent exits immediately (exit code 5)<a hidden class="anchor" aria-hidden="true" href="#otbr-agent-exits-immediately-exit-code-5">#</a></h3>
+<ul>
+<li>Check <code>sudo lsof /dev/ttyAMA0</code> — another process may own it</li>
+<li>Check <code>sudo systemctl status serial-getty@ttyAMA0</code></li>
+</ul>
+<h3 id="no-response-from-rcp-during-initialization">&ldquo;No response from RCP during initialization&rdquo;<a hidden class="anchor" aria-hidden="true" href="#no-response-from-rcp-during-initialization">#</a></h3>
+<ul>
+<li>Wrong baud rate — use <code>uart-baudrate=1000000</code></li>
+<li>Wrong firmware flashed — verify <code>ot-uart</code> is in built <code>zephyr.dts</code></li>
+<li>Wrong pins — confirm TX→RX, RX→TX crossing</li>
+<li>XIAO powered from 3V3 pin (wrong) — use VBUS (5V)</li>
+</ul>
+<h3 id="failed-to-communicate-with-rcp-at-other-baud-rates">&ldquo;Failed to communicate with RCP&rdquo; at other baud rates<a hidden class="anchor" aria-hidden="true" href="#failed-to-communicate-with-rcp-at-other-baud-rates">#</a></h3>
+<ul>
+<li>Only 1000000 baud gives meaningful error — other rates time out silently</li>
+<li>This is expected behavior; always use 1000000</li>
+</ul>
+<h3 id="otbr-agent-crashes-at-multicast-routing-init">otbr-agent crashes at multicast routing init<a hidden class="anchor" aria-hidden="true" href="#otbr-agent-crashes-at-multicast-routing-init">#</a></h3>
+<ul>
+<li>RPi kernel lacks <code>ip6mr</code> module — apply the multicast routing patch above</li>
+<li>Verify with: <code>find /lib/modules/$(uname -r) -name &quot;*mroute*&quot;</code></li>
+</ul>
+<h3 id="wpan0-interface-missing">wpan0 interface missing<a hidden class="anchor" aria-hidden="true" href="#wpan0-interface-missing">#</a></h3>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-bash" data-lang="bash"><span style="display:flex;"><span>sudo modprobe mac802154
+</span></span></code></pre></div><hr>
+<h2 id="part-7--ot-ctl-reference">Part 7 — ot-ctl Reference<a hidden class="anchor" aria-hidden="true" href="#part-7--ot-ctl-reference">#</a></h2>
+<p><code>ot-ctl</code> is the command line interface to control <code>otbr-agent</code> while it&rsquo;s running. It connects via a local Unix socket to the running daemon.</p>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-text" data-lang="text"><span style="display:flex;"><span>ot-ctl  ←→  Unix socket  ←→  otbr-agent  ←→  XIAO RCP  ←→  Thread network
+</span></span></code></pre></div><p>Think of it like <code>iwconfig</code>/<code>ip</code> for WiFi — your Thread control plane CLI.</p>
+<h3 id="network-state">Network State<a hidden class="anchor" aria-hidden="true" href="#network-state">#</a></h3>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-bash" data-lang="bash"><span style="display:flex;"><span>sudo ot-ctl state              <span style="color:#75715e"># leader / router / child / detached</span>
+</span></span><span style="display:flex;"><span>sudo ot-ctl dataset active -x  <span style="color:#75715e"># full network dataset (save for sensor nodes)</span>
+</span></span><span style="display:flex;"><span>sudo ot-ctl channel            <span style="color:#75715e"># current channel (11-26)</span>
+</span></span><span style="display:flex;"><span>sudo ot-ctl panid              <span style="color:#75715e"># PAN ID</span>
+</span></span><span style="display:flex;"><span>sudo ot-ctl networkkey         <span style="color:#75715e"># network encryption key</span>
+</span></span></code></pre></div><h3 id="node-management">Node Management<a hidden class="anchor" aria-hidden="true" href="#node-management">#</a></h3>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-bash" data-lang="bash"><span style="display:flex;"><span>sudo ot-ctl ipaddr             <span style="color:#75715e"># Pi&#39;s Thread IPv6 addresses</span>
+</span></span><span style="display:flex;"><span>sudo ot-ctl neighbor list      <span style="color:#75715e"># connected Thread neighbors</span>
+</span></span><span style="display:flex;"><span>sudo ot-ctl router list        <span style="color:#75715e"># Thread routers in network</span>
+</span></span><span style="display:flex;"><span>sudo ot-ctl child list         <span style="color:#75715e"># child nodes attached to Pi</span>
+</span></span></code></pre></div><h3 id="diagnostics">Diagnostics<a hidden class="anchor" aria-hidden="true" href="#diagnostics">#</a></h3>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-bash" data-lang="bash"><span style="display:flex;"><span>sudo ot-ctl ping &lt;ipv6addr&gt;    <span style="color:#75715e"># ping a Thread node</span>
+</span></span><span style="display:flex;"><span>sudo ot-ctl counters           <span style="color:#75715e"># packet counters</span>
+</span></span><span style="display:flex;"><span>sudo ot-ctl rss                <span style="color:#75715e"># received signal strength</span>
+</span></span></code></pre></div><h3 id="network-formation">Network Formation<a hidden class="anchor" aria-hidden="true" href="#network-formation">#</a></h3>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-bash" data-lang="bash"><span style="display:flex;"><span>sudo ot-ctl dataset init new   <span style="color:#75715e"># generate new network credentials</span>
+</span></span><span style="display:flex;"><span>sudo ot-ctl dataset commit active
+</span></span><span style="display:flex;"><span>sudo ot-ctl ifconfig up
+</span></span><span style="display:flex;"><span>sudo ot-ctl thread start
+</span></span><span style="display:flex;"><span>sudo ot-ctl thread stop
+</span></span></code></pre></div><h3 id="install-ot-ctl">Install ot-ctl<a hidden class="anchor" aria-hidden="true" href="#install-ot-ctl">#</a></h3>
+<p><code>ot-ctl</code> is built alongside <code>otbr-agent</code> in the cross-compile step. Copy it to Pi the same way:</p>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-bash" data-lang="bash"><span style="display:flex;"><span><span style="color:#75715e"># On Linux build machine</span>
+</span></span><span style="display:flex;"><span>scp ~/ot-br-posix/build/src/agent/ot-ctl user@hvacvibe.local:~/
+</span></span><span style="display:flex;"><span>
+</span></span><span style="display:flex;"><span><span style="color:#75715e"># On Pi</span>
+</span></span><span style="display:flex;"><span>sudo mv ~/ot-ctl /usr/local/bin/ot-ctl
+</span></span><span style="display:flex;"><span>sudo chmod +x /usr/local/bin/ot-ctl
+</span></span></code></pre></div><hr>
+<h2 id="key-learnings">Key Learnings<a hidden class="anchor" aria-hidden="true" href="#key-learnings">#</a></h2>
+<table>
+  <thead>
+      <tr>
+          <th>Issue</th>
+          <th>Root Cause</th>
+          <th>Fix</th>
+      </tr>
+  </thead>
+  <tbody>
+      <tr>
+          <td><code>/boot/config.txt</code> ignored</td>
+          <td>Debian Trixie uses <code>/boot/firmware/config.txt</code></td>
+          <td>Edit correct file</td>
+      </tr>
+      <tr>
+          <td>No <code>/dev/ttyAMA0</code></td>
+          <td>BT not disabled</td>
+          <td><code>dtoverlay=disable-bt</code></td>
+      </tr>
+      <tr>
+          <td>ttyAMA0 busy</td>
+          <td>agetty login terminal</td>
+          <td><code>systemctl mask serial-getty@ttyAMA0</code></td>
+      </tr>
+      <tr>
+          <td>RCP no response</td>
+          <td>Wrong firmware (missing overlay)</td>
+          <td>Verify <code>ot-uart</code> in zephyr.dts</td>
+      </tr>
+      <tr>
+          <td>RCP no response</td>
+          <td>XIAO powered from 3V3 output pin</td>
+          <td>Power from VBUS (5V)</td>
+      </tr>
+      <tr>
+          <td>otbr-agent exits (code 5)</td>
+          <td>ip6mr missing from RPi kernel</td>
+          <td>Patch multicast_routing_manager.cpp</td>
+      </tr>
+      <tr>
+          <td>OTBR build OOM on Pi</td>
+          <td>Only 512MB RAM</td>
+          <td>Cross-compile on Linux x86</td>
+      </tr>
+  </tbody>
+</table>
+
+
+  </div>
+
+  <footer class="post-footer">
+    <ul class="post-tags">
+      <li><a href="http://localhost:1313/tags/raspberry-pi/">Raspberry-Pi</a></li>
+      <li><a href="http://localhost:1313/tags/ubuntu/">Ubuntu</a></li>
+      <li><a href="http://localhost:1313/tags/networkmanager/">Networkmanager</a></li>
+      <li><a href="http://localhost:1313/tags/hostapd/">Hostapd</a></li>
+      <li><a href="http://localhost:1313/tags/linux/">Linux</a></li>
+      <li><a href="http://localhost:1313/tags/hvac-vibe/">Hvac-Vibe</a></li>
+      <li><a href="http://localhost:1313/tags/openthreads/">OpenThreads</a></li>
+      <li><a href="http://localhost:1313/tags/otbr-agent/">Otbr-Agent</a></li>
+      <li><a href="http://localhost:1313/tags/multicasting/">Multicasting</a></li>
+    </ul>
+<nav class="paginav">
+  <a class="next" href="http://localhost:1313/posts/hvacvibe-cloudflare-tunnel-setup/">
+    <span class="title">Next »</span>
+    <br>
+    <span>HVAC-Vibe: Cloudflare Tunnel Setup Guide</span>
+  </a>
+</nav>
+
+  </footer>
+</article>
+    </main>
+    
+<footer class="footer">
+        <span>&copy; 2026 <a href="http://localhost:1313/">HVAC-Vibe</a></span> · 
+
+    <span>
+        Powered by
+        <a href="https://gohugo.io/" rel="noopener noreferrer" target="_blank">Hugo</a> &
+        <a href="https://github.com/adityatelange/hugo-PaperMod/" rel="noopener" target="_blank">PaperMod</a>
+    </span>
+</footer>
+<a href="#top" aria-label="go to top" title="Go to Top (Alt + G)" class="top-link" id="top-link" accesskey="g">
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 12 6" fill="currentColor">
+        <path d="M12 6H0l6-6z" />
+    </svg>
+</a>
+
+<script>
+    let menu = document.getElementById('menu');
+    if (menu) {
+        
+        const scrollPosition = localStorage.getItem("menu-scroll-position");
+        if (scrollPosition) {
+            menu.scrollLeft = parseInt(scrollPosition, 10);
+        }
+        
+        menu.onscroll = function () {
+            localStorage.setItem("menu-scroll-position", menu.scrollLeft);
+        }
+    }
+
+    document.querySelectorAll('a[href^="#"]').forEach(anchor => {
+        anchor.addEventListener("click", function (e) {
+            e.preventDefault();
+            var id = this.getAttribute("href").substr(1);
+            if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+                document.querySelector(`[id='${decodeURIComponent(id)}']`).scrollIntoView({
+                    behavior: "smooth"
+                });
+            } else {
+                document.querySelector(`[id='${decodeURIComponent(id)}']`).scrollIntoView();
+            }
+            if (id === "top") {
+                history.replaceState(null, null, " ");
+            } else {
+                history.pushState(null, null, `#${id}`);
+            }
+        });
+    });
+
+</script>
+<script>
+    var mybutton = document.getElementById("top-link");
+    window.onscroll = function () {
+        if (document.body.scrollTop > 800 || document.documentElement.scrollTop > 800) {
+            mybutton.style.visibility = "visible";
+            mybutton.style.opacity = "1";
+        } else {
+            mybutton.style.visibility = "hidden";
+            mybutton.style.opacity = "0";
+        }
+    };
+
+</script>
+<script>
+    document.getElementById("theme-toggle").addEventListener("click", () => {
+        const html = document.querySelector("html");
+        if (html.dataset.theme === "dark") {
+            html.dataset.theme = 'light';
+            localStorage.setItem("pref-theme", 'light');
+        } else {
+            html.dataset.theme = 'dark';
+            localStorage.setItem("pref-theme", 'dark');
+        }
+    })
+
+</script>
+<script>
+    document.querySelectorAll('pre > code').forEach((codeblock) => {
+        const container = codeblock.parentNode.parentNode;
+
+        const copybutton = document.createElement('button');
+        copybutton.classList.add('copy-code');
+        copybutton.innerHTML = 'copy';
+
+        function copyingDone() {
+            copybutton.innerHTML = 'copied!';
+            setTimeout(() => {
+                copybutton.innerHTML = 'copy';
+            }, 2000);
+        }
+
+        copybutton.addEventListener('click', (cb) => {
+            if ('clipboard' in navigator) {
+                navigator.clipboard.writeText(codeblock.textContent);
+                copyingDone();
+                return;
+            }
+
+            const range = document.createRange();
+            range.selectNodeContents(codeblock);
+            const selection = window.getSelection();
+            selection.removeAllRanges();
+            selection.addRange(range);
+            try {
+                document.execCommand('copy');
+                copyingDone();
+            } catch (e) { };
+            selection.removeRange(range);
+        });
+
+        if (container.classList.contains("highlight")) {
+            container.appendChild(copybutton);
+        } else if (container.parentNode.firstChild == container) {
+            
+        } else if (codeblock.parentNode.parentNode.parentNode.parentNode.parentNode.nodeName == "TABLE") {
+            
+            codeblock.parentNode.parentNode.parentNode.parentNode.parentNode.appendChild(copybutton);
+        } else {
+            
+            codeblock.parentNode.appendChild(copybutton);
+        }
+    });
+</script>
+</body>
+
+</html>
