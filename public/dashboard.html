@@ -131,7 +131,7 @@
           <span><i style="background:#f0c040"></i>TEMP °C</span>
           <span><i style="background:#4ab4f0"></i>HUMIDITY %RH</span>
           <span><i style="background:repeating-linear-gradient(90deg,#7a9ab8 0 3px,transparent 3px 5px)"></i>BASELINE</span>
-          <span><i class="dot" style="background:#3ddc84"></i>FAN ON</span>
+          <span><i style="background:#3ddc84;height:6px"></i>FAN ON</span>
         </span>
         <span id="fan-chart-date" style="color:#3a5a7a"></span>
       </div>
@@ -579,12 +579,7 @@ function minSpan(span) {
 
 function initFanChart() {
   const ctx = document.getElementById('fan-chart').getContext('2d');
-  const onDot = key => ({
-    pointRadius:          c => fanDay && fanDay.on[c.dataIndex] && fanDay[key][c.dataIndex] !== null ? 2.5 : 0,
-    pointBackgroundColor: '#3ddc84',
-    pointBorderWidth:     0,
-    pointHoverRadius:     3,
-  });
+  const noDots = { pointRadius: 0, pointHoverRadius: 3 };
   const line = (label, key, color, axis, extra) => Object.assign({
     label, data: [], borderColor: color, borderWidth: 1.5, fill: false,
     tension: 0, spanGaps: false, yAxisID: axis,
@@ -598,8 +593,8 @@ function initFanChart() {
     data: {
       labels: xLabels,
       datasets: [
-        line('Temp',     'temp', '#f0c040', 'yT', onDot('temp')),
-        line('Humidity', 'hum',  '#4ab4f0', 'yH', onDot('hum')),
+        line('Temp',     'temp', '#f0c040', 'yT', noDots),
+        line('Humidity', 'hum',  '#4ab4f0', 'yH', noDots),
         baseline('Temp baseline',     'btemp', 'rgba(240,192,64,0.45)', 'yT'),
         baseline('Humidity baseline', 'bhum',  'rgba(74,180,240,0.45)', 'yH'),
       ],
@@ -636,13 +631,14 @@ function initFanChart() {
         x: {
           ticks: {
             color:'#3a5a7a', font:{size:9}, maxRotation:0, autoSkip:false,
+            padding: 14,   // room for the FAN ON strip
             // Every hour on wide screens, every 3 h on phones
             callback: function (val, idx) {
               const step = this.chart.width < 640 ? 180 : 60;
               return idx % step === 0 ? String(Math.floor(idx/60)).padStart(2,'0') : '';
             }
           },
-          grid: { color:'#111e2e' }, border: { color:'#1e3048' }
+          grid: { color:'#111e2e', drawTicks:false }, border: { color:'#1e3048' }
         },
         yT: {
           position: 'left', afterDataLimits: minSpan(2),
@@ -659,6 +655,27 @@ function initFanChart() {
       }
     },
     plugins: [{
+      // FAN ON strip: one horizontal bar per run. It has its own lane below the
+      // plot area (space reserved by the x ticks' padding), where the lines are
+      // clipped, so bars and temp/humidity can never overlap.
+      id: 'fanOnStrip',
+      afterDatasetsDraw(c) {
+        const ca = c.chartArea; if (!ca || !fanDay) return;
+        const g = c.ctx, h = 8, y = ca.bottom + 3;
+        g.save();
+        g.fillStyle = 'rgba(61,220,132,0.08)';
+        g.fillRect(ca.left, y, ca.right - ca.left, h);
+        g.fillStyle = '#3ddc84';
+        for (let m = 0; m < MINUTES; m++) {
+          if (!fanDay.on[m]) continue;
+          const start = m;
+          while (m + 1 < MINUTES && fanDay.on[m + 1]) m++;
+          const x0 = minToX(ca, start), x1 = Math.min(minToX(ca, m + 1), ca.right);
+          g.fillRect(x0, y, Math.max(x1 - x0, 2), h);
+        }
+        g.restore();
+      }
+    }, {
       // Dashed NOW marker, same as the HVAC chart
       id: 'nowLine',
       afterDatasetsDraw(c) {
