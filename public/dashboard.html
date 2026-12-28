@@ -34,6 +34,39 @@
     .ws-dot { display: inline-block; width: 6px; height: 6px; border-radius: 50%; background: #f0c040; margin-right: 4px; vertical-align: middle; }
     .ws-dot.live { background: #3ddc84; } .ws-dot.err { background: #e05050; }
     .alm { color: #e05050; font-weight: 500; } .wrn { color: #f0c040; }
+
+    [hidden] { display: none !important; }
+
+    /* ── Tabs ── */
+    .tabs { display: flex; background: #0b121b; border-bottom: 1px solid #1e3048; }
+    .tab { background: none; border: none; border-bottom: 2px solid transparent; color: #5a7a9a;
+           font: inherit; font-size: 11px; letter-spacing: 1px; padding: 8px 16px; cursor: pointer; }
+    .tab:hover { color: #9ab8d8; }
+    .tab.active { color: #4ab4f0; border-bottom-color: #4ab4f0; }
+    .tab .tab-dot { display: inline-block; width: 6px; height: 6px; border-radius: 50%;
+                    background: #333; margin-left: 6px; vertical-align: middle; }
+    .tab .tab-dot.on { background: #3ddc84; }
+
+    /* ── Fan tab ── */
+    .fan-picker { display: flex; flex-wrap: wrap; gap: 6px; padding: 8px 14px 0; }
+    .fan-picker:empty { display: none; }
+    .fan-chip { background: #0d1520; border: 1px solid #1e3048; color: #7a9ab8; font: inherit;
+                font-size: 10px; padding: 3px 10px; border-radius: 10px; cursor: pointer; }
+    .fan-chip.active { border-color: #4ab4f0; color: #4ab4f0; }
+    .fan-on  { color: #3ddc84; } .fan-off { color: #5a7a9a; }
+    .reason  { color: #c8d8e8; font-size: 15px; }
+    .tile-sub { font-size: 9px; color: #3a5a7a; margin-top: 5px; }
+    .legend { display: flex; flex-wrap: wrap; gap: 14px; font-size: 9px; color: #5a7a9a; }
+    .legend i { display: inline-block; width: 10px; height: 2px; vertical-align: middle; margin-right: 4px; }
+    .legend i.dot { width: 6px; height: 6px; border-radius: 50%; }
+    #app { min-width: 0; }
+    @media (max-width: 640px) {
+      body { padding: 8px; }
+      .tiles { grid-template-columns: repeat(2, 1fr); }
+      .tiles .tile:last-child:nth-child(odd) { grid-column: span 2; }
+      .tile-val { font-size: 18px; }
+      .header { flex-wrap: wrap; gap: 6px; }
+    }
   </style>
 </head>
 <body>
@@ -55,6 +88,13 @@
     <span class="clock" id="clock">--:--:--</span>
   </div>
 
+  <div class="tabs" role="tablist">
+    <button class="tab active" role="tab" data-tab="hvac">HVAC MONITOR<span class="tab-dot" id="tabdot-hvac"></span></button>
+    <button class="tab" role="tab" data-tab="fan">FAN ACTIVATOR<span class="tab-dot" id="tabdot-fan"></span></button>
+  </div>
+
+  <!-- ═══ HVAC tab ═══ -->
+  <div id="panel-hvac">
   <div class="tiles">
     <div class="tile"><div class="tile-label">VIB RMS</div><span class="tile-val vib" id="t-rms">-.---</span><span class="tile-unit">g</span></div>
     <div class="tile"><div class="tile-label">PEAK</div><span class="tile-val vib" id="t-peak">-.---</span><span class="tile-unit">g</span></div>
@@ -73,6 +113,33 @@
       <canvas id="overlay"></canvas>
     </div>
   </div>
+  </div>
+
+  <!-- ═══ Fan tab ═══ -->
+  <div id="panel-fan" hidden>
+    <div class="fan-picker" id="fan-picker"></div>
+    <div class="tiles" style="margin-top:8px">
+      <div class="tile"><div class="tile-label">FAN</div><span class="tile-val fan-off" id="f-state">---</span><div class="tile-sub" id="f-name">&nbsp;</div></div>
+      <div class="tile"><div class="tile-label">TRIGGER</div><span class="tile-val reason" id="f-reason">---</span><div class="tile-sub">&nbsp;</div></div>
+      <div class="tile"><div class="tile-label">TEMP</div><span class="tile-val temp" id="f-temp">--.-</span><span class="tile-unit">°C</span><div class="tile-sub" id="f-btemp">baseline --.-</div></div>
+      <div class="tile"><div class="tile-label">HUMIDITY</div><span class="tile-val hum" id="f-hum">--.-</span><span class="tile-unit">%RH</span><div class="tile-sub" id="f-bhum">baseline --.-</div></div>
+      <div class="tile"><div class="tile-label">ON THIS HOUR</div><span class="tile-val pres" id="f-secs">--:--</span><span class="tile-unit">min</span><div class="tile-sub" id="f-today">today --</div></div>
+    </div>
+    <div class="chart-wrap">
+      <div class="chart-header">
+        <span class="legend">
+          <span><i style="background:#f0c040"></i>TEMP °C</span>
+          <span><i style="background:#4ab4f0"></i>HUMIDITY %RH</span>
+          <span><i style="background:repeating-linear-gradient(90deg,#7a9ab8 0 3px,transparent 3px 5px)"></i>BASELINE</span>
+          <span><i class="dot" style="background:#3ddc84"></i>FAN ON</span>
+        </span>
+        <span id="fan-chart-date" style="color:#3a5a7a"></span>
+      </div>
+      <div class="canvas-box">
+        <canvas id="fan-chart"></canvas>
+      </div>
+    </div>
+  </div>
 
   <div class="status-bar">
     <span><span class="ws-dot" id="ws-dot"></span><span id="ws-status">connecting…</span></span>
@@ -86,7 +153,7 @@
 <script>
 const API_BASE = 'https://api.hvacvibe.ca';
 const WS_URL   = 'wss://api.hvacvibe.ca/ws';
-const ALM_THR  = 0.75;
+const ALM_THR  = 0.25;   // must match engine_config ALARMS["vib_rms_alarm"]
 const MINUTES  = 1440;
 
 const dayRms = new Array(MINUTES).fill(null);
@@ -175,7 +242,7 @@ function initChart() {
           ticks: {
             color:'#3a5a7a', font:{size:9}, maxRotation:0, autoSkip:false,
             callback: (val, idx) => idx % 60 === 0
-              ? String(Math.floor(idx/60)).padStart(2,'0')+':00' : ''
+              ? String(Math.floor(idx/60)).padStart(2,'0') : ''
           },
           grid: { color:'#111e2e' }, border: { color:'#1e3048' }
         },
@@ -359,7 +426,9 @@ function refreshChart() {
   const filled = dayRms.filter(v => v !== null);
   if (filled.length) {
     const maxVal = Math.max(...filled);
-    yMax = parseFloat((Math.max(maxVal * 1.15, ALM_THR + 0.1)).toFixed(2));
+    // Scale to the data so small movement is visible; the alarm line only
+    // comes into view once readings climb toward it.
+    yMax = Math.max(Math.ceil(maxVal * 1.3 * 100) / 100, 0.1);
     chart.options.scales.y.max = yMax;
   }
   chart.update('none');
@@ -393,12 +462,9 @@ async function loadHistory(sensorId) {
 }
 
 function applyState(s) {
-  document.getElementById('conn-dot').className =
-    'conn-dot' + (s.connected ? ' on' : ' warn');
-  document.getElementById('conn-label').textContent =
-    s.connected ? (s.name || 'Connected') : 'Disconnected';
-  document.getElementById('batt').textContent = s.battery + '%';
-  updateSignal(s.rssi);
+  lastHvac = s;
+  document.getElementById('tabdot-hvac').className = 'tab-dot' + (s.connected ? ' on' : '');
+  renderHeader();
 
   if (s.vib_rms > 0) {
     lastRms = s.vib_rms;
@@ -438,6 +504,292 @@ function applyState(s) {
   }
 }
 
+// ── Header (reflects the device shown in the active tab) ──────
+let activeTab = 'hvac', lastHvac = null;
+
+function renderHeader() {
+  const dot = document.getElementById('conn-dot');
+  const lbl = document.getElementById('conn-label');
+  const hvacOnly = ['sig', 'rssi', 'batt', 'alert-badge', 'dom-hz', 'history-info']
+    .map(id => document.getElementById(id));
+  if (activeTab === 'fan') {
+    hvacOnly.forEach(el => el.hidden = true);
+    const f = fans[currentFanId];
+    if (!f) { dot.className = 'conn-dot'; lbl.textContent = 'No fan seen yet'; return; }
+    dot.className = 'conn-dot' + (f.connected ? ' on' : ' warn');
+    lbl.textContent = f.connected ? (f.name || f.sensor_id) : (f.name || f.sensor_id) + ' · offline';
+    return;
+  }
+  hvacOnly.forEach(el => el.hidden = false);
+  const s = lastHvac;
+  if (!s) return;
+  dot.className = 'conn-dot' + (s.connected ? ' on' : ' warn');
+  lbl.textContent = s.connected ? (s.name || 'Connected') : 'Disconnected';
+  document.getElementById('batt').textContent = s.battery + '%';
+  updateSignal(s.rssi);
+}
+
+// ── Tabs ──────────────────────────────────────────────────────
+function showTab(name) {
+  activeTab = name === 'fan' ? 'fan' : 'hvac';
+  document.querySelectorAll('.tab').forEach(t =>
+    t.classList.toggle('active', t.dataset.tab === activeTab));
+  document.getElementById('panel-hvac').hidden = activeTab !== 'hvac';
+  document.getElementById('panel-fan').hidden  = activeTab !== 'fan';
+  try { localStorage.setItem('hvacvibe.tab', activeTab); } catch (_) {}
+  if (history.replaceState) history.replaceState(null, '', '#' + activeTab);
+  renderHeader();
+  // Charts in a hidden panel have zero size — resize once visible
+  requestAnimationFrame(() => {
+    if (activeTab === 'hvac' && chart) { chart.resize(); refreshChart(); }
+    if (activeTab === 'fan') {
+      if (!fanChart) initFanChart();
+      fanChart.resize(); refreshFanChart();
+    }
+  });
+}
+document.querySelectorAll('.tab').forEach(t =>
+  t.addEventListener('click', () => showTab(t.dataset.tab)));
+
+// ── Fan activator ─────────────────────────────────────────────
+const TRIGGER_LABEL = {
+  schedule: 'Schedule', temp_override: 'Temp override',
+  humidity_override: 'Humidity override', none: 'None', manual: 'Manual',
+};
+const fans = {};               // sensor_id → latest live fan state
+let currentFanId = null, fanChart = null, fanDay = null;
+
+function emptyFanDay() {
+  const a = () => new Array(MINUTES).fill(null);
+  return { temp: a(), hum: a(), btemp: a(), bhum: a(),
+           on: new Array(MINUTES).fill(false), reason: a() };
+}
+
+// Pad an axis so it spans at least `span` units around its data
+// (a flat day would otherwise zoom into 0.01° steps), plus 10% headroom.
+function minSpan(span) {
+  return scale => {
+    let lo = scale.min, hi = scale.max;
+    if (!isFinite(lo) || !isFinite(hi)) return;
+    const pad = Math.max((span - (hi - lo)) / 2, 0) + (hi - lo) * 0.1;
+    scale.min = Math.floor(lo - pad);
+    scale.max = Math.ceil(hi + pad);
+  };
+}
+
+function initFanChart() {
+  const ctx = document.getElementById('fan-chart').getContext('2d');
+  const onDot = key => ({
+    pointRadius:          c => fanDay && fanDay.on[c.dataIndex] && fanDay[key][c.dataIndex] !== null ? 2.5 : 0,
+    pointBackgroundColor: '#3ddc84',
+    pointBorderWidth:     0,
+    pointHoverRadius:     3,
+  });
+  const line = (label, key, color, axis, extra) => Object.assign({
+    label, data: [], borderColor: color, borderWidth: 1.5, fill: false,
+    tension: 0, spanGaps: false, yAxisID: axis,
+  }, extra);
+  const baseline = (label, key, color, axis) => line(label, key, color, axis, {
+    borderWidth: 1, borderDash: [4, 3], pointRadius: 0, pointHoverRadius: 0,
+  });
+
+  fanChart = new Chart(ctx, {
+    type: 'line',
+    data: {
+      labels: xLabels,
+      datasets: [
+        line('Temp',     'temp', '#f0c040', 'yT', onDot('temp')),
+        line('Humidity', 'hum',  '#4ab4f0', 'yH', onDot('hum')),
+        baseline('Temp baseline',     'btemp', 'rgba(240,192,64,0.45)', 'yT'),
+        baseline('Humidity baseline', 'bhum',  'rgba(74,180,240,0.45)', 'yH'),
+      ],
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false, animation: false,
+      interaction: { mode: 'index', intersect: false },
+      plugins: {
+        legend: { display: false },
+        tooltip: {
+          callbacks: {
+            title: items => {
+              const i = items[0].dataIndex;
+              return String(Math.floor(i/60)).padStart(2,'0')+':'+String(i%60).padStart(2,'0');
+            },
+            label: c => {
+              if (c.raw === null) return '';
+              return c.dataset.yAxisID === 'yT'
+                ? `${c.dataset.label}: ${c.raw.toFixed(2)} °C`
+                : `${c.dataset.label}: ${c.raw.toFixed(1)} %RH`;
+            },
+            afterBody: items => {
+              const i = items[0].dataIndex;
+              if (!fanDay || fanDay.temp[i] === null) return '';
+              return fanDay.on[i]
+                ? 'Fan ON · ' + (TRIGGER_LABEL[fanDay.reason[i]] || fanDay.reason[i] || '')
+                : 'Fan off';
+            },
+          },
+        },
+      },
+      layout: { padding: { top: 6 } },
+      scales: {
+        x: {
+          ticks: {
+            color:'#3a5a7a', font:{size:9}, maxRotation:0, autoSkip:false,
+            // Every hour on wide screens, every 3 h on phones
+            callback: function (val, idx) {
+              const step = this.chart.width < 640 ? 180 : 60;
+              return idx % step === 0 ? String(Math.floor(idx/60)).padStart(2,'0') : '';
+            }
+          },
+          grid: { color:'#111e2e' }, border: { color:'#1e3048' }
+        },
+        yT: {
+          position: 'left', afterDataLimits: minSpan(2),
+          title: { display: true, text: '°C', color: '#f0c040', font: { size: 9 } },
+          ticks: { color:'#f0c040', font:{size:9}, callback: v => v.toFixed(1) },
+          grid: { color:'#111e2e' }, border: { color:'#1e3048' }
+        },
+        yH: {
+          position: 'right', afterDataLimits: minSpan(6),
+          title: { display: true, text: '%RH', color: '#4ab4f0', font: { size: 9 } },
+          ticks: { color:'#4ab4f0', font:{size:9}, callback: v => v.toFixed(0) },
+          grid: { drawOnChartArea: false }, border: { color:'#1e3048' }
+        }
+      }
+    },
+    plugins: [{
+      // Dashed NOW marker, same as the HVAC chart
+      id: 'nowLine',
+      afterDatasetsDraw(c) {
+        const ca = c.chartArea; if (!ca) return;
+        const x = minToX(ca, nowMinute), g = c.ctx;
+        g.save();
+        g.strokeStyle = '#f0c040'; g.lineWidth = 1; g.setLineDash([3, 3]);
+        g.beginPath(); g.moveTo(x, ca.top); g.lineTo(x, ca.bottom); g.stroke();
+        g.setLineDash([]); g.fillStyle = '#f0c040'; g.font = '9px monospace';
+        g.fillText('NOW', x + 4, ca.top + 10);
+        g.restore();
+      }
+    }]
+  });
+}
+
+function refreshFanChart() {
+  if (!fanChart || !fanDay) return;
+  const ds = fanChart.data.datasets;
+  ds[0].data = [...fanDay.temp];
+  ds[1].data = [...fanDay.hum];
+  ds[2].data = [...fanDay.btemp];
+  ds[3].data = [...fanDay.bhum];
+  fanChart.update('none');
+  const onMin = fanDay.on.filter(Boolean).length;
+  document.getElementById('f-today').textContent =
+    'today ' + Math.floor(onMin / 60) + 'h ' + String(onMin % 60).padStart(2, '0') + 'm on';
+}
+
+async function loadFanHistory(fanId) {
+  try {
+    const resp = await fetch(`${API_BASE}/api/fan/history/${encodeURIComponent(fanId)}`);
+    const data = await resp.json();
+    if (fanId !== currentFanId) return;       // user switched fans meanwhile
+    const day = emptyFanDay();
+    for (const r of data.history) {
+      const m = r.minute;
+      if (m < 0 || m >= MINUTES) continue;
+      day.temp[m]   = r.temp_c;
+      day.hum[m]    = r.humidity;
+      day.btemp[m]  = r.baseline_temp_c;
+      day.bhum[m]   = r.baseline_humidity;
+      day.on[m]     = !!r.relay_on;
+      day.reason[m] = r.trigger_reason;
+    }
+    // Keep any live minutes that arrived while the request was in flight
+    if (fanDay) for (let m = 0; m < MINUTES; m++) {
+      if (day.temp[m] === null && fanDay.temp[m] !== null) {
+        ['temp','hum','btemp','bhum','on','reason'].forEach(k => day[k][m] = fanDay[k][m]);
+      }
+    }
+    fanDay = day;
+    document.getElementById('fan-chart-date').textContent =
+      data.date + ' · ' + data.history.length + ' min';
+    refreshFanChart();
+  } catch (e) { console.warn('Fan history failed:', e); }
+}
+
+function renderFanPicker() {
+  const ids = Object.keys(fans).sort();
+  const box = document.getElementById('fan-picker');
+  // Only show a picker once there is more than one fan to choose from
+  if (ids.length < 2) { box.replaceChildren(); return; }
+  box.replaceChildren(...ids.map(id => {
+    const b = document.createElement('button');
+    b.className = 'fan-chip' + (id === currentFanId ? ' active' : '');
+    b.textContent = (fans[id].relay_on ? '● ' : '○ ') + (fans[id].name || id);
+    b.onclick = () => selectFan(id);
+    return b;
+  }));
+}
+
+function selectFan(id) {
+  if (id === currentFanId) return;
+  currentFanId = id;
+  fanDay = emptyFanDay();
+  try { localStorage.setItem('hvacvibe.fan', id); } catch (_) {}
+  renderFanTiles();
+  renderFanPicker();
+  refreshFanChart();
+  loadFanHistory(id);
+}
+
+function renderFanTiles() {
+  const f = fans[currentFanId];
+  if (!f) return;
+  const st = document.getElementById('f-state');
+  st.textContent = !f.connected ? 'OFFLINE' : f.relay_on ? 'ON' : 'OFF';
+  st.className   = 'tile-val ' + (f.connected && f.relay_on ? 'fan-on' : 'fan-off');
+  document.getElementById('f-name').textContent   = f.name || f.sensor_id;
+  document.getElementById('f-reason').textContent =
+    TRIGGER_LABEL[f.trigger_reason] || f.trigger_reason || '---';
+  // Fans seeded from /api/fans while offline carry no readings yet
+  const num = v => typeof v === 'number' ? v.toFixed(1) : '--.-';
+  document.getElementById('f-temp').textContent   = num(f.temp_c);
+  document.getElementById('f-hum').textContent    = num(f.humidity);
+  document.getElementById('f-btemp').textContent  = 'baseline ' + num(f.baseline_temp_c) + ' °C';
+  document.getElementById('f-bhum').textContent   = 'baseline ' + num(f.baseline_humidity) + ' %RH';
+  const s = f.fan_seconds_this_hour || 0;
+  document.getElementById('f-secs').textContent   =
+    Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0');
+}
+
+function applyFans(list) {
+  for (const f of list) fans[f.sensor_id] = f;
+  document.getElementById('tabdot-fan').className =
+    'tab-dot' + (list.some(f => f.connected) ? ' on' : '');
+
+  if (!currentFanId || !fans[currentFanId]) {
+    let saved = null;
+    try { saved = localStorage.getItem('hvacvibe.fan'); } catch (_) {}
+    selectFan(saved && fans[saved] ? saved : Object.keys(fans).sort()[0]);
+  }
+
+  // Fold the selected fan's live report into the current minute
+  const f = fans[currentFanId];
+  if (f && f.connected && fanDay) {
+    const m = nowMinute;
+    fanDay.temp[m]  = f.temp_c;
+    fanDay.hum[m]   = f.humidity;
+    fanDay.btemp[m] = f.baseline_temp_c;
+    fanDay.bhum[m]  = f.baseline_humidity;
+    if (f.relay_on) { fanDay.on[m] = true; fanDay.reason[m] = f.trigger_reason; }
+    else if (!fanDay.on[m]) fanDay.reason[m] = f.trigger_reason;
+  }
+
+  renderFanTiles();
+  renderFanPicker();
+  if (activeTab === 'fan') { refreshFanChart(); renderHeader(); }
+}
+
 // ── WebSocket ─────────────────────────────────────────────────
 function connect() {
   const dot = document.getElementById('ws-dot');
@@ -449,7 +801,13 @@ function connect() {
     try {
       const d = JSON.parse(e.data);
       if (d.type === 'heartbeat') { dot.className='ws-dot live'; return; }
-      if (d.sensors && d.sensors.length) applyState(d.sensors[0]);
+      if (d.sensors && d.sensors.length) {
+        // Stick to the sensor we started with; never pick a fan node
+        const hvac = d.sensors.filter(s => s.device_type !== 'fan');
+        const s = hvac.find(s => s.sensor_id === currentSensorId) || hvac[0];
+        if (s) applyState(s);
+      }
+      if (d.fans && d.fans.length) applyFans(d.fans);
     } catch(_) {}
   };
   ws.onerror = () => { dot.className='ws-dot err'; sts.textContent='error — retrying…'; };
@@ -462,9 +820,29 @@ function connect() {
 
 // ── Bootstrap ─────────────────────────────────────────────────
 initChart();
-connect();
 tick();
-setInterval(() => { tick(); requestAnimationFrame(drawOverlay); }, 1000);
+{
+  let saved = location.hash.slice(1);
+  if (!saved) { try { saved = localStorage.getItem('hvacvibe.tab'); } catch (_) {} }
+  showTab(saved || 'hvac');
+}
+// Seed the fan list from the DB so offline fans still show up
+fetch(`${API_BASE}/api/fans`).then(r => r.json())
+  .then(d => { if (d.fans && d.fans.length) applyFans(d.fans); })
+  .catch(e => console.warn('Fan list failed:', e));
+connect();
+let fanDayDate = new Date().toDateString();
+setInterval(() => {
+  tick();
+  // New day → start a fresh fan chart for today
+  const today = new Date().toDateString();
+  if (today !== fanDayDate) {
+    fanDayDate = today;
+    if (currentFanId) { fanDay = emptyFanDay(); refreshFanChart(); loadFanHistory(currentFanId); }
+  }
+  if (activeTab === 'hvac') requestAnimationFrame(drawOverlay);
+  else if (fanChart) fanChart.draw();     // moves the NOW marker
+}, 1000);
 </script>
 </body>
 </html>
